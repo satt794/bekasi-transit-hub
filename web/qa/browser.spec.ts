@@ -172,3 +172,28 @@ test("nearby API rejects malformed and oversized requests before contacting prov
  expect(typeof (await res.json()).error).toBe("string");
  }
 });
+
+test("GPS: leaving nearby view cancels outstanding search and does not display stale results",async({page,context})=>{
+ await context.grantPermissions(["geolocation"]);
+ await context.setGeolocation({latitude:-6.2,longitude:106.82});
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve;});
+ let requests=0;
+ await page.route("**/api/nearby",async route=>{
+  requests++;
+  if(requests===1){await gate;await route.fulfill({json:{elements:[{id:1,type:"node",lat:-6.201,lon:106.82,tags:{name:"Hasil Lama",railway:"station"}}]}}).catch(()=>{});return;}
+  await route.fulfill({json:{elements:[{id:2,type:"node",lat:-6.202,lon:106.82,tags:{name:"Hasil Baru",railway:"station"}}]}});
+ });
+ try{
+  await page.goto(base);
+  const nav=page.getByRole("navigation",{name:"Navigasi utama"});
+  await page.getByRole("button",{name:"Aktifkan GPS / Cari yang terdekat"}).click();
+  await expect.poll(()=>requests).toBe(1);
+  await nav.getByRole("button",{name:"Panduan",exact:true}).click();
+  await nav.getByRole("button",{name:"Beranda",exact:true}).click();
+  await page.getByRole("button",{name:"Aktifkan GPS / Cari yang terdekat"}).click();
+  await expect(page.getByText("Hasil Baru",{exact:true})).toBeVisible();
+  release();
+  await expect(page.getByText("Hasil Lama",{exact:true})).toHaveCount(0);
+ }finally{release();}
+});
