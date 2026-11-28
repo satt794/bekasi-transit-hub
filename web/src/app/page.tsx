@@ -41,6 +41,7 @@ const wibDate=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",weekday:"
 const guides=["Pilih stasiun asal dan tujuan pada menu Rute.","Periksa tujuan akhir kereta dan informasi keberangkatan. Siapkan metode pembayaran yang diterima operator.","Ikuti papan petunjuk dan konfirmasi peron kepada petugas. Jangan mengandalkan perkiraan peron.","Jika perlu berganti kereta, ikuti petunjuk transit dan periksa arah kereta berikutnya.","Setelah tiba, gunakan menu Sekitar untuk mencari halte atau patokan penjemputan."];
 export default function DashboardPage(){
  const [tab,setTab]=useState<Tab>("Beranda");
+ const [journeyBudget,setJourneyBudget]=useState<number|undefined>(undefined);
  const [hydrated,setHydrated]=useState(false);
  useEffect(()=>setHydrated(true),[]);
  const [selection,setSelection]=useState({origin:"",destination:""});const {origin,destination}=selection;
@@ -87,10 +88,10 @@ export default function DashboardPage(){
  {tab==="Sekitar"&&<NearbyTransit/>}
  
  {tab==="Tarif"&&<FareGuide/>}
- {tab==="Saldo"&&<CardBalance/>}
+ {tab==="Saldo"&&<CardBalance initialBudget={journeyBudget}/>}
  {(tab==="KRL"||tab==="Rute")&&<CrowdGuide now={now}/>}
  {(tab==="Tarif"||tab==="Rute")&&<button className="tk-guide" onClick={()=>go("Saldo")}><Icon name="wallet"/><span><strong>Cek saldo terakhir</strong><small>Masukkan saldo awal, hitung biaya perjalanan, dan lihat estimasi sisa saldo.</small></span></button>}
- {tab==="Antarmoda"&&<MultimodalPlanner/>}
+ {tab==="Antarmoda"&&<MultimodalPlanner onBudget={amount=>{setJourneyBudget(amount);go("Saldo");}}/>}
  {(tab==="Rute"||tab==="MRT"||tab==="LRT")&&<button className="tk-guide" onClick={()=>go("Antarmoda")}><Icon name="route"/><span><strong>Rute antarmoda KRL, MRT &amp; LRT</strong><small>Cari perjalanan lintas jaringan kereta.</small></span></button>}
  {tab==="MRT"&&<><FareGuide mode="MRT Jakarta"/><section className="tk-card"><h2>Informasi perjalanan MRT</h2><p>Jadwal dan rute resmi tersedia melalui operator. Jadwal otomatis MRT belum terintegrasi.</p><a href="https://jakartamrt.co.id/" target="_blank" rel="noreferrer">Buka situs MRT Jakarta</a></section><button className="tk-primary" onClick={()=>go("Sekitar")}>Cari stasiun sekitar</button></>}
  {tab==="LRT"&&<><FareGuide mode="LRT Jabodebek"/><section className="tk-card"><h2>Informasi perjalanan LRT</h2><p>Lin Bekasi dan Lin Cibubur. Jadwal otomatis belum terintegrasi.</p><a href="https://lrtjabodebek.kai.id/jadwal-keberangkatan" target="_blank" rel="noreferrer">Lihat jadwal resmi LRT Jabodebek</a></section><button className="tk-primary" onClick={()=>go("Sekitar")}>Cari stasiun sekitar</button></>}
