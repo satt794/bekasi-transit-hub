@@ -124,3 +124,34 @@ test("homepage GPS: labeled distance and fare from tagged map records",async({pa
  await expect(page.getByText(/Stasiun \(KRL\) · Berjarak/)).toBeVisible();
  await expect(page.locator(".tk-mapcard .tk-place").filter({hasText:"Halte lain"})).not.toContainText("Rp");
 });
+
+test("station suggestions handle prefix, spacing, empty results and selection",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ const input=planner.getByLabel("Cari stasiun asal");
+ await input.fill("Stasiun Bekasi");
+ await planner.locator(".tk-station-suggestions").getByRole("button",{name:"Bekasi BKS",exact:true}).click();
+ await expect(planner.locator("select").nth(0)).toHaveValue("BKS");
+ const dest=planner.getByLabel("Cari stasiun tujuan");
+ await dest.fill("zzzzunknown");
+ await expect(planner.getByText("Stasiun tidak ditemukan. Coba nama yang lebih pendek.")).toBeVisible();
+ await dest.fill("b o g o r");
+ await planner.locator(".tk-station-suggestions").getByRole("button",{name:"Bogor BOO",exact:true}).click();
+ await expect(planner.locator("select").nth(1)).toHaveValue("BOO");
+});
+test("manual KRL budget transfers to balance without debiting",async({page})=>{
+ await page.goto(base);
+ await page.getByRole("button",{name:/Rute antarmoda/}).first().click();
+ const form=page.locator("main form").first();
+ await form.getByLabel("Stasiun asal",{exact:true}).selectOption("BKS");
+ await form.getByLabel("Stasiun tujuan",{exact:true}).selectOption("MRI");
+ await form.getByRole("button",{name:"Cari rute antarmoda"}).click();
+ await expect(page.getByText("Subtotal tarif yang diketahui (belum lengkap)")).toBeVisible();
+ await expect(page.getByRole("button",{name:"Cek kecukupan saldo"})).toHaveCount(0);
+ await page.getByLabel("Masukkan estimasi tarif (Rp)").fill("4000");
+ await page.getByRole("button",{name:"Cek kecukupan saldo"}).click();
+ await expect(page.getByLabel("Estimasi tarif sekali jalan (Rp)")).toHaveValue("4000");
+ await page.getByLabel("Saldo awal kartu (Rp)").fill("50000");
+ await expect(page.locator(".tk-balance-result strong")).toHaveText("Rp46.000");
+ await expect(page.locator(".tk-balance-hero h2")).toHaveText("Rp50.000");
+});
