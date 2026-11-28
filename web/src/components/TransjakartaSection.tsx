@@ -200,7 +200,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
             >
               <span className={styles.tabIcon}>🗺️</span>
               <span>Jaringan Se-Jabodetabek</span>
-              <span className={styles.tabCount}>{allRoutes.length || 30}</span>
+              <span className={styles.tabCount}>{allRoutes.length}</span>
             </button>
             <button
               type="button"
@@ -245,11 +245,11 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
                   <div className={styles.hubTitleRow}>
                     <span className={styles.hubLabel}>Halte / Titik Integrasi Terdekat</span>
                     <span className={styles.distanceBadge}>
-                      ⚡ {integration?.distance_m ?? 80} m · ±{integration?.walking_time_min ?? 2} mnt jalan kaki
+                      {typeof integration?.distance_m === "number" ? `${integration.distance_m} m` : "Jarak belum tersedia"} · {typeof integration?.walking_time_min === "number" ? `±${integration.walking_time_min} mnt jalan kaki` : "Waktu jalan kaki belum tersedia"}
                     </span>
                   </div>
                   <h3 className={styles.hubStopName}>
-                    {integration?.nearest_bus_stop || `Halte Stasiun ${currentStation.name}`}
+                    {integration?.nearest_bus_stop || "Nama halte terdekat belum tersedia"}
                   </h3>
                   <p className={styles.hubGuideText}>{integration?.transfer_guide}</p>
                 </div>
