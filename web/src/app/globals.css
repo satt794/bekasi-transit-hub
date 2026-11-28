@@ -445,3 +445,9 @@ a {
 @media(max-width:720px){.tk-brand{gap:8px}.tk-brand .tk-nav{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.tk-brand .tk-nav button{padding:8px 4px;font-size:12px;gap:4px}.tk-brand .tk-nav button svg{width:16px;height:16px}.tk-headerinner{padding-bottom:20px}}
 @media(max-width:360px){.tk-brand .tk-nav button svg{display:none}.tk-home-layout .tk-modes .tk-mode-brand{padding:8px;gap:6px}}
 @media(prefers-reduced-motion:reduce){.tk-home-left>*,.tk-home-right>*,.tk-home-layout .tk-modes .tk-mode-brand{animation:none!important;transition:none!important;transform:none!important}}
+
+.tk-station-suggestions{display:grid;gap:4px;padding:6px;border:1px solid var(--tk-border);background:var(--tk-card);border-radius:12px;}
+.tk-station-suggestions button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:10px 12px;min-height:44px;border-radius:8px;color:inherit;font-weight:600;}
+.tk-station-suggestions button:hover,.tk-station-suggestions button:focus-visible{background:var(--tk-soft);outline:2px solid #0d9488;outline-offset:-2px;}
+.tk-station-suggestions small{color:var(--tk-muted);font-weight:400;font-size:11px;}
+.tk-station-suggestions p{padding:8px;}
