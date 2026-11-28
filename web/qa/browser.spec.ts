@@ -197,3 +197,16 @@ test("GPS: leaving nearby view cancels outstanding search and does not display s
   await expect(page.getByText("Hasil Lama",{exact:true})).toHaveCount(0);
  }finally{release();}
 });
+
+test("operator logos load locally without Wikimedia or text fallback",async({page})=>{
+ await page.route("https://upload.wikimedia.org/**",r=>r.abort());
+ await page.goto(base);
+ const images=page.locator(".tk-mode-brand img");
+ await expect(images).toHaveCount(4);
+ const paths=await images.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("src")).sort());
+ expect(paths).toEqual(["/operators/krl.svg","/operators/lrt.svg","/operators/mrt.svg","/operators/tj.svg"]);
+ for(const img of await images.all()){
+  await expect(img).toBeVisible();
+  await expect.poll(()=>img.evaluate(n=>(n as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+ }
+});
