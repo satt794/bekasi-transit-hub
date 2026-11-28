@@ -27,25 +27,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - name: Check operator logo sources
+      - name: Verify versioned operator assets
         run: |
-          mkdir -p /tmp/transitkita-logos
-          for file in 'f/f2/Logo_KAI_Commuter.svg' 'd/de/TransJakarta_Logo_%28cropped%29.svg' 'd/d4/MRT_Jakarta_%28logo_only%29.svg' '3/3b/Jabodebek_LRT.svg'; do
-            name="${file##*/}"
-            if curl --fail --location --retry 2 --max-time 30 --user-agent 'TransitKita/1.0 educational transit project' "https://upload.wikimedia.org/wikipedia/commons/$file" -o "/tmp/transitkita-logos/$name" && grep -q '<svg' "/tmp/transitkita-logos/$name"; then
-              echo "SVG verified: $name"
-            else
-              echo "::warning::Logo unavailable: $name"
-              rm -f "/tmp/transitkita-logos/$name"
-            fi
+          for name in krl tj mrt lrt; do
+            test -s "public/operators/$name.svg"
+            grep -q '<svg' "public/operators/$name.svg"
           done
-      - name: Export verified logo assets
-        uses: actions/upload-artifact@v4
-        with:
-          name: transitkita-operator-logos
-          path: /tmp/transitkita-logos/*.svg
-          if-no-files-found: error
-          retention-days: 7
       - run: npm run build
       - run: npm install --no-save --package-lock=false @playwright/test
       - run: npx playwright install --with-deps chromium
@@ -58,3 +45,13 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3000/ > /dev/null
           npx playwright test qa/browser.spec.ts --workers=1
+          mkdir -p /tmp/transitkita-audit
+          CHROME_PATH="$(command -v google-chrome || command -v chromium)" npx --yes lighthouse@12.8.2 http://127.0.0.1:3000/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=/tmp/transitkita-audit/lighthouse.json --quiet
+          node -e 'const r=require("/tmp/transitkita-audit/lighthouse.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100));'
+      - name: Upload Lighthouse baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: transitkita-lighthouse
+          path: /tmp/transitkita-audit/lighthouse.json
+          if-no-files-found: warn
