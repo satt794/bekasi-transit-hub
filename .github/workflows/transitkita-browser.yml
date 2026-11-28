@@ -39,6 +39,13 @@ jobs:
               rm -f "/tmp/transitkita-logos/$name"
             fi
           done
+      - name: Export verified logo assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: transitkita-operator-logos
+          path: /tmp/transitkita-logos/*.svg
+          if-no-files-found: error
+          retention-days: 7
       - run: npm run build
       - run: npm install --no-save --package-lock=false @playwright/test
       - run: npx playwright install --with-deps chromium
