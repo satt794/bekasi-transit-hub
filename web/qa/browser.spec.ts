@@ -228,3 +228,18 @@ test("unified planner opens cross-mode route and manual journey assistant",async
  await guide.getByRole("button",{name:"Akhiri panduan",exact:true}).click();
  await expect(guide.getByRole("button",{name:"Mulai panduan perjalanan",exact:true})).toBeVisible();
 });
+
+test("cross-mode diagram and operator information disclose data limits",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("BKS");
+ await planner.locator("select").nth(1).selectOption("MRT:Bundaran HI");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ const diagram=page.getByRole("region",{name:"Diagram jaringan perjalanan"});
+ await expect(diagram.getByText(/bukan peta geografis/)).toBeVisible();
+ await diagram.locator("summary").first().click();
+ await expect(diagram.locator("details").first()).toHaveAttribute("open","");
+ const info=page.getByRole("region",{name:"Informasi operasional"});
+ await expect(info.getByText(/belum menerima feed gangguan langsung/)).toBeVisible();
+ await expect(info.getByRole("link")).toHaveCount(4);
+});
