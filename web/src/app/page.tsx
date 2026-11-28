@@ -1,21 +1,22 @@
 "use client";
-import { useEffect, useState } from "react";
-import { CardBalance } from "@/components/CardBalance";
+import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+const CardBalance=dynamic(()=>import("@/components/CardBalance").then(m=>m.CardBalance),{loading:()=> <p role="status">Memuat fitur…</p>});
 import { CrowdGuide } from "@/components/CrowdGuide";
 import { multiStations } from "@/lib/multimodal";
-import { MultimodalPlanner } from "@/components/MultimodalPlanner";
-import { JourneyAccess } from "@/components/JourneyAccess";
-import { FareGuide } from "@/components/FareGuide";
+const MultimodalPlanner=dynamic(()=>import("@/components/MultimodalPlanner").then(m=>m.MultimodalPlanner),{loading:()=> <p role="status">Memuat fitur…</p>});
+const JourneyAccess=dynamic(()=>import("@/components/JourneyAccess").then(m=>m.JourneyAccess),{loading:()=> <p role="status">Memuat fitur…</p>});
+const FareGuide=dynamic(()=>import("@/components/FareGuide").then(m=>m.FareGuide),{loading:()=> <p role="status">Memuat fitur…</p>});
 import { JourneyShortcuts, rememberJourney } from "@/components/JourneyShortcuts";
 import { networkStations, suggestRoute, stationNames, networkSources } from "@/lib/network";
-import { ConnectedJourney } from "@/components/ConnectedJourney";
+const ConnectedJourney=dynamic(()=>import("@/components/ConnectedJourney").then(m=>m.ConnectedJourney),{loading:()=> <p role="status">Memuat fitur…</p>});
 import { NearbyTransit } from "@/components/NearbyTransit";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { DepartureBoard } from "@/components/DepartureBoard";
-import { StationSummary } from "@/components/StationSummary";
-import { TrainModal } from "@/components/TrainModal";
-import { TransjakartaModal } from "@/components/TransjakartaModal";
-import { TransjakartaSection } from "@/components/TransjakartaSection";
+const DepartureBoard=dynamic(()=>import("@/components/DepartureBoard").then(m=>m.DepartureBoard),{loading:()=> <p role="status">Memuat fitur…</p>});
+const StationSummary=dynamic(()=>import("@/components/StationSummary").then(m=>m.StationSummary),{loading:()=> <p role="status">Memuat fitur…</p>});
+const TrainModal=dynamic(()=>import("@/components/TrainModal").then(m=>m.TrainModal),{loading:()=> <p role="status">Memuat fitur…</p>});
+const TransjakartaModal=dynamic(()=>import("@/components/TransjakartaModal").then(m=>m.TransjakartaModal),{loading:()=> <p role="status">Memuat fitur…</p>});
+const TransjakartaSection=dynamic(()=>import("@/components/TransjakartaSection").then(m=>m.TransjakartaSection),{loading:()=> <p role="status">Memuat fitur…</p>});
 import { endpoints, type Departure, type DeparturesResponse, type StationsResponse, type TransjakartaRoute, type TripsResponse } from "@/lib/api";
 import { BEKASI_STATIONS } from "@/lib/stations";
 import { useApi } from "@/hooks/useApi";
@@ -60,17 +61,17 @@ export default function DashboardPage(){
  const now=useNow();
  const wp=now===null?[]:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);const part=(k:string)=>wp.find(p=>p.type===k)?.value;const minute=Number(part("hour"))*60+Number(part("minute"));const weekday=!!part("weekday")&&!["Sat","Sun"].includes(part("weekday")!);const crowdLabel=now===null?"Memuat waktu":!weekday?"Akhir pekan":minute>=330&&minute<450?"Jam sibuk acuan (pagi)":minute>=960&&minute<1080?"Jam sibuk acuan (sore)":"Di luar jam sibuk acuan";
  const stations=useApi<StationsResponse>(endpoints.stations());
- const all=networkStations(stations.data?.all??BEKASI_STATIONS);
+ const all=useMemo(()=>networkStations(stations.data?.all??BEKASI_STATIONS),[stations.data]);
  const schedule=useApi<DeparturesResponse>(tab==="KRL"?endpoints.departures(stationId,expanded?16:8):null,15000);
  const trips=useApi<TripsResponse>(tab==="Rute"&&query?endpoints.trips(query.from,query.to,8):null,30000);
- const suggested=query?suggestRoute(query.from,query.to):null;
+ const suggested=useMemo(()=>query?suggestRoute(query.from,query.to):null,[query]);
  const station=schedule.data?.station||all.find(s=>s.id===stationId)||BEKASI_STATIONS[1];
  function go(t:Tab){setTab(t);setNotice("");window.scrollTo({top:0,behavior:"instant"});}
  function openJourney(from:string,to:string){if(!from||!to||from===to)return;setSelection({origin:from,destination:to});setOriginFilter("");setDestinationFilter("");setQuery({from,to});const url=new URL(window.location.href);url.searchParams.set("from",from);url.searchParams.set("to",to);window.history.replaceState(null,"",url);rememberJourney({from,to});go("Rute");}
  function search(){if(!origin||!destination||origin===destination){setNotice("Pilih dua stasiun yang berbeda.");return;}if([origin,destination].some(id=>id.startsWith("MRT:")||id.startsWith("LRT:"))){setMultiSeed({from:origin,to:destination});setQuery(null);go("Antarmoda");return;}openJourney(origin,destination);}
  const normalize=(v:string)=>v.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g,"");
  const matchStation=(s:{id:string;name:string},filter:string,selected:string)=>s.id===selected||normalize(s.name+" "+s.id).includes(normalize(filter.replace(/^stasiun\s+/i,"")));
- const plannerStations=[...all,...Object.entries(multiStations).filter(([id])=>id.startsWith("MRT:")||id.startsWith("LRT:")).map(([id,name])=>({id,name}))];
+ const plannerStations=useMemo(()=>[...all,...Object.entries(multiStations).filter(([id])=>id.startsWith("MRT:")||id.startsWith("LRT:")).map(([id,name])=>({id,name}))],[all]);
  const originMatches=plannerStations.filter(s=>matchStation(s,originFilter,""));
  const destinationMatches=plannerStations.filter(s=>matchStation(s,destinationFilter,""));
  const planner=<form className="tk-card tk-planner" onSubmit={e=>{e.preventDefault();search();}}>
