@@ -1,0 +1,39 @@
+name: Vendor verified TransitKita logos
+on:
+  push:
+    branches: [feature/final-development]
+    paths: ['.github/workflows/vendor-transit-logos.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vendor:
+    if: github.ref == 'refs/heads/feature/final-development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned operator assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p web/public/operators
+          cd web/public/operators
+          fetch() {
+            curl --fail --location --retry 2 --max-time 30 --user-agent 'TransitKita/1.0 educational transit project' "https://upload.wikimedia.org/wikipedia/commons/$1" -o "$2"
+            printf '%s  %s\n' "$3" "$2" | sha256sum --check
+          }
+          fetch 'f/f2/Logo_KAI_Commuter.svg' krl.svg ff38a6cfd7d4facd8886b35d9e170d2b365e2399d5f7a7d777ad0844610887fd
+          fetch 'd/de/TransJakarta_Logo_%28cropped%29.svg' tj.svg 3508b2f4f23cfb750468f436d43a6f6708b071a8a6734955670c3375216a42b3
+          fetch 'd/d4/MRT_Jakarta_%28logo_only%29.svg' mrt.svg a883944238ff5de1db4005cdbc26bd0d0c0d3b5b53941176e4b27e14af91cdf5
+          fetch '3/3b/Jabodebek_LRT.svg' lrt.svg 28f3f4a1ab2ed49031ae1c6ba08cfe5f4a32fee05bbaade48c9050dd5f61bbed
+      - name: Commit only verified static files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add web/public/operators/krl.svg web/public/operators/tj.svg web/public/operators/mrt.svg web/public/operators/lrt.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'assets: vendor four checksum-verified operator logos'
+          git push origin HEAD:refs/heads/feature/final-development
