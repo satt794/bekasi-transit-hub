@@ -1,5 +1,8 @@
 name: TransitKita Browser QA
 on:
+  push:
+    branches: [feature/final-development]
+    paths: ['web/**', '.github/workflows/transitkita-browser.yml']
   pull_request:
     branches: [main]
     paths: ['web/**', '.github/workflows/transitkita-browser.yml']
@@ -24,6 +27,18 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Check operator logo sources
+        run: |
+          mkdir -p /tmp/transitkita-logos
+          for file in 'f/f2/Logo_KAI_Commuter.svg' 'd/de/TransJakarta_Logo_%28cropped%29.svg' 'd/d4/MRT_Jakarta_%28logo_only%29.svg' '3/3b/Jabodebek_LRT.svg'; do
+            name="${file##*/}"
+            if curl --fail --location --retry 2 --max-time 30 --user-agent 'TransitKita/1.0 educational transit project' "https://upload.wikimedia.org/wikipedia/commons/$file" -o "/tmp/transitkita-logos/$name" && grep -q '<svg' "/tmp/transitkita-logos/$name"; then
+              echo "SVG verified: $name"
+            else
+              echo "::warning::Logo unavailable: $name"
+              rm -f "/tmp/transitkita-logos/$name"
+            fi
+          done
       - run: npm run build
       - run: npm install --no-save --package-lock=false @playwright/test
       - run: npx playwright install --with-deps chromium
