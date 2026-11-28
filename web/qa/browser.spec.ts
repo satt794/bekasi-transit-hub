@@ -155,3 +155,20 @@ test("manual KRL budget transfers to balance without debiting",async({page})=>{
  await expect(page.locator(".tk-balance-result strong")).toHaveText("Rp46.000");
  await expect(page.locator(".tk-balance-hero h2")).toHaveText("Rp50.000");
 });
+
+test("nearby API rejects malformed and oversized requests before contacting providers",async({request})=>{
+ const url=base+"/api/nearby";
+ for(const c of [
+ {body:"not json",type:"text/plain",status:415},
+ {body:"{",type:"application/json",status:400},
+ {body:JSON.stringify({lat:"-6.2",lon:106.8}),type:"application/json",status:400},
+ {body:JSON.stringify({lat:91,lon:106.8}),type:"application/json",status:400},
+ {body:JSON.stringify({lat:-6.2,lon:181}),type:"application/json",status:400},
+ {body:JSON.stringify({lat:-6.2,lon:106.8,padding:"x".repeat(2048)}),type:"application/json",status:413}
+ ]){
+ const res=await request.post(url,{data:c.body,headers:{"Content-Type":c.type}});
+ expect(res.status()).toBe(c.status);
+ expect(res.headers()["cache-control"]).toContain("no-store");
+ expect(typeof (await res.json()).error).toBe("string");
+ }
+});
