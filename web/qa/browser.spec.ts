@@ -210,3 +210,21 @@ test("operator logos load locally without Wikimedia or text fallback",async({pag
   await expect.poll(()=>img.evaluate(n=>(n as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
  }
 });
+
+test("unified planner opens cross-mode route and manual journey assistant",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("BKS");
+ await planner.locator("select").nth(1).selectOption("MRT:Bundaran HI");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"KRL · Bekasi → MRT · Bundaran HI",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Mulai panduan perjalanan",exact:true}).click();
+ const guide=page.getByRole("region",{name:"Panduan perjalanan interaktif"});
+ await expect(guide.getByText(/Langkah 1 dari/)).toBeVisible();
+ await guide.getByRole("button",{name:"Langkah selesai",exact:true}).click();
+ await expect(guide.getByText(/Langkah 2 dari/)).toBeVisible();
+ await guide.getByRole("button",{name:"Langkah sebelumnya",exact:true}).click();
+ await expect(guide.getByText(/Langkah 1 dari/)).toBeVisible();
+ await guide.getByRole("button",{name:"Akhiri panduan",exact:true}).click();
+ await expect(guide.getByRole("button",{name:"Mulai panduan perjalanan",exact:true})).toBeVisible();
+});
