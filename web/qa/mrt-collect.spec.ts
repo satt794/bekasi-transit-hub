@@ -23,11 +23,14 @@ test("collect published first and last Ratangga by station and direction",async(
  for(const slug of stationSlugs){
   const attempts:string[]=[];
   let verified=false;
-  for(const candidate of [...(aliases[slug]??[]),slug]){
-   const url=official+prefix+candidate;
+  const candidates=[...(aliases[slug]??[]),slug].map(s=>prefix+s);
+  // The operator has also published station pages under /id/stasiun.
+  if(slug==="bundaran-hi")candidates.push("/id/stasiun/stasiun-bundaran-hi-bank-dki","/id/stasiun/stasiun-bundaran-hi-bank-jakarta",prefix+"bundaran-hotel-indonesia");
+  for(const candidate of candidates){
+   const url=official+candidate;
    try{
    const response=await page.goto(url,{waitUntil:"domcontentloaded",timeout:20000});
-   if(!response?.ok()||new URL(page.url()).origin!==official||!new URL(page.url()).pathname.startsWith(prefix))throw Error("Unexpected source response");
+   if(!response?.ok()||new URL(page.url()).origin!==official||![prefix,"/id/stasiun/stasiun-"].some(p=>new URL(page.url()).pathname.startsWith(p)))throw Error("Unexpected source response");
    const heading=page.getByRole("heading",{name:"Jadwal Ratangga",exact:true});
    await expect(heading).toBeVisible({timeout:12000});
    const name=(await page.locator("h1").first().innerText()).trim();
