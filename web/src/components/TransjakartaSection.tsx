@@ -39,13 +39,13 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
   const scrollLeftRef = useRef(0);
 
   // Ambil data integrasi bus di stasiun aktif
-  const { data: hubData, loading: hubLoading } = useApi<StationTransitHubResponse>(
+  const { data: hubData, loading: hubLoading, error: hubError, reload: reloadHub } = useApi<StationTransitHubResponse>(
     endpoints.stationTransjakarta(currentStation.id),
     60_000,
   );
 
   // Ambil seluruh rute Transjakarta & Trans Patriot se-Jabodetabek
-  const { data: allRoutesData, loading: allLoading } = useApi<TransjakartaResponse>(
+  const { data: allRoutesData, loading: allLoading, error: allError, reload: reloadAll } = useApi<TransjakartaResponse>(
     endpoints.transjakartaRoutes(),
     300_000,
   );
@@ -150,8 +150,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
           Transjakarta & Jaringan Bus Se-Jabodetabek
         </h2>
         <p className={styles.subtitle}>
-          Koneksi lanjutan multi-modal dari peron KRL ke seluruh koridor BRT Transjakarta (1–14), bus kota
-          Trans Patriot Bekasi, serta rute perbatasan Bogor, Depok, dan Tangerang
+          Direktori referensi koneksi KRL dan bus di Jabodetabek, termasuk Transjakarta, Trans Patriot dan layanan perbatasan. Cakupan mengikuti data yang tersedia; konfirmasi arah dan layanan pada operator.
         </p>
       </div>
 
@@ -229,13 +228,14 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
       {/* TAB 1: Hub Stasiun Terpilih */}
       {activeTab === "station_hub" && (
         <div className={styles.tabContent}>
-          {hubLoading && !hubData ? (
+          {hubError && !hubData ? (<div role="alert"><p>Data koneksi bus belum dapat dimuat. Ini bukan berarti tidak ada layanan.</p><button type="button" onClick={reloadHub}>Coba lagi</button></div>) : hubLoading && !hubData ? (
             <div className={styles.skeletonGrid}>
               <span className="skeleton" style={{ width: "100%", height: 110, borderRadius: 12 }} />
               <span className="skeleton" style={{ width: "100%", height: 110, borderRadius: 12 }} />
             </div>
           ) : (
             <>
+              {hubError && <p role="status">Pembaruan gagal. Data koneksi terakhir masih ditampilkan.</p>}
               {/* Info Halte Terdekat */}
               <div className={styles.hubOverviewCard}>
                 <div className={styles.hubIconBox}>
@@ -289,9 +289,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
         <div className={styles.tabContent}>
           <div className={styles.allRoutesNotice}>
             <span>
-              🌐 <strong>Jaringan Transjakarta Se-Jabodetabek:</strong> Mencakup seluruh 14 Koridor Utama
-              BRT Jakarta, bus perbatasan Transjabodetabek koridor Bekasi, Depok, Bogor, dan Tangerang,
-              serta bus pengumpan stasiun KRL.
+              🌐 <strong>Jaringan Transjakarta Se-Jabodetabek:</strong> Direktori referensi koridor BRT, bus perbatasan, dan pengumpan stasiun KRL. Daftar belum menjamin cakupan lengkap atau layanan aktif.
             </span>
           </div>
 
@@ -338,7 +336,8 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
             </div>
           </div>
 
-          {allLoading && allRoutes.length === 0 ? (
+          {allError && allRoutesData && <p role="status">Pembaruan gagal. Direktori terakhir masih ditampilkan.</p>}
+          {allError && !allRoutesData ? (<div role="alert"><p>Direktori bus belum dapat dimuat. Periksa koneksi internet.</p><button type="button" onClick={reloadAll}>Coba lagi</button></div>) : allLoading && allRoutes.length === 0 ? (
             <div className={styles.skeletonGrid}>
               <span className="skeleton" style={{ width: "100%", height: 120, borderRadius: 12 }} />
               <span className="skeleton" style={{ width: "100%", height: 120, borderRadius: 12 }} />
@@ -526,7 +525,7 @@ function RouteCard({
       onClick={() => onSelect(route)}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onSelect(route)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(route); } }}
     >
       <div className={styles.cardHeader}>
         <div className={styles.badgeWrapper}>
