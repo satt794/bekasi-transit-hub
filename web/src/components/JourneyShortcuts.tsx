@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { stationNames as railNames } from "@/lib/network";
 import { multiStations } from "@/lib/multimodal";
 const stationNames={...multiStations,...railNames};
@@ -16,7 +16,7 @@ function write(v:Saved){try{localStorage.setItem(KEY,JSON.stringify(v));window.d
 const same=(a:Journey,b:Journey)=>a.from===b.from&&a.to===b.to;
 export function rememberJourney(j:Journey){const v=parse(snapshot());write({...v,recent:[j,...v.recent.filter(x=>!same(x,j))].slice(0,6)});}
 export function JourneyShortcuts({from,to,onOpen}:{from:string;to:string;onOpen:(from:string,to:string)=>void}){
- const raw=useSyncExternalStore(subscribe,snapshot,()=>EMPTY);const v=parse(raw);
+ const raw=useSyncExternalStore(subscribe,snapshot,()=>EMPTY);const v=useMemo(()=>parse(raw),[raw]);
  const valid=known(from)&&known(to)&&from!==to;
  const selected={from,to};const favorite=v.favorites.some(j=>same(j,selected));
  function toggle(j:Journey){const current=parse(snapshot());write({...current,favorites:current.favorites.some(x=>same(x,j))?current.favorites.filter(x=>!same(x,j)):[j,...current.favorites].slice(0,12)});}
