@@ -5,39 +5,43 @@
 
 const TZ = "Asia/Jakarta";
 
-const hhmm = new Intl.DateTimeFormat("en-GB", {
+let hhmm: Intl.DateTimeFormat | undefined;
+const get_hhmm = () => (hhmm ??= new Intl.DateTimeFormat("en-GB", {
   timeZone: TZ,
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-});
+}));
 
-const hhmmss = new Intl.DateTimeFormat("en-GB", {
+let hhmmss: Intl.DateTimeFormat | undefined;
+const get_hhmmss = () => (hhmmss ??= new Intl.DateTimeFormat("en-GB", {
   timeZone: TZ,
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
   hourCycle: "h23",
-});
+}));
 
-const longDate = new Intl.DateTimeFormat("id-ID", {
+let longDate: Intl.DateTimeFormat | undefined;
+const get_longDate = () => (longDate ??= new Intl.DateTimeFormat("id-ID", {
   timeZone: TZ,
   weekday: "long",
   day: "numeric",
   month: "long",
-});
+}));
 
-const hourOnly = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hourCycle: "h23" });
+let hourOnly: Intl.DateTimeFormat | undefined;
+const get_hourOnly = () => (hourOnly ??= new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }));
 
 export type TimeInput = string | Date | number;
 
 export const toDate = (v: TimeInput) =>
   typeof v === "number" || typeof v === "string" ? new Date(v) : v;
 
-export const formatClock = (v: TimeInput) => hhmm.format(toDate(v));
-export const formatClockSeconds = (v: TimeInput) => hhmmss.format(toDate(v));
-export const formatLongDate = (v: TimeInput) => longDate.format(toDate(v));
-export const hourInWIB = (v: TimeInput) => Number(hourOnly.format(toDate(v)));
+export const formatClock = (v: TimeInput) => get_hhmm().format(toDate(v));
+export const formatClockSeconds = (v: TimeInput) => get_hhmmss().format(toDate(v));
+export const formatLongDate = (v: TimeInput) => get_longDate().format(toDate(v));
+export const hourInWIB = (v: TimeInput) => Number(get_hourOnly().format(toDate(v)));
 
 /** Selisih menit (dibulatkan ke bawah) dari `now` ke `target`. */
 export function minutesUntil(target: TimeInput, now: number): number {
