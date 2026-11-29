@@ -282,3 +282,16 @@ test("MRT conflicting fare is withheld until manual confirmation",async({page})=
  await page.getByLabel("Masukkan estimasi tarif (Rp)").fill("4000");
  await expect(page.getByRole("button",{name:"Cek kecukupan saldo"})).toBeVisible();
 });
+
+test("route comparison deduplicates identical routes and does not invent duration",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("MRT:Lebak Bulus");
+ await planner.locator("select").nth(1).selectOption("MRT:Bundaran HI");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ const comparison=page.getByRole("region",{name:"Perbandingan rute jaringan"});
+ await expect(comparison.getByText("Kedua strategi menghasilkan rute yang sama.")).toBeVisible();
+ await expect(comparison.getByRole("button")).toHaveCount(1);
+ await expect(comparison.getByText(/bukan jaminan tercepat atau termurah/)).toBeVisible();
+ await expect(comparison.getByRole("button")).toHaveAttribute("aria-pressed","true");
+});
