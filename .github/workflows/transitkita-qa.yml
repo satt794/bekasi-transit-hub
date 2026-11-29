@@ -103,52 +103,16 @@ jobs:
           path: backend/data/transjakarta-topology.json
           if-no-files-found: error
           retention-days: 7
-  package-release-snapshot:
-    if: github.repository == 'satt794/bekasi-transit-hub' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/final-development'
-    needs: [backend, gtfs]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    concurrency:
-      group: transitkita-release-snapshot
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-gtfs-snapshot
-          path: /tmp/release-gtfs
-      - name: Store validated snapshot once, without overriding newer changes
-        env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+      - name: Verify versioned release snapshot
+        working-directory: backend
         run: |
-          set -euo pipefail
-          target=backend/data/transjakarta-topology.json
-          if git cat-file -e "HEAD:$target" 2>/dev/null; then
-            echo "Versioned release snapshot already exists"
-            exit 0
-          fi
-          remote_sha=$(git ls-remote origin refs/heads/feature/final-development | cut -f1)
-          if [ "$remote_sha" != "$EXPECTED_SHA" ]; then
-            echo "Branch changed; leave packaging to the newer run"
-            exit 0
-          fi
-          mkdir -p backend/data
-          cp /tmp/release-gtfs/transjakarta-topology.json "$target"
-          python3 - <<'PY'
-          import json, re
-          from pathlib import Path
-          p = Path("backend/data/transjakarta-topology.json")
-          assert 0 < p.stat().st_size < 50_000_000
-          data = json.loads(p.read_text(encoding="utf-8"))
-          assert data["source"] == "https://gtfs.transjakarta.co.id/files/file_gtfs.zip"
-          assert re.fullmatch(r"[0-9a-f]{64}", data["source_sha256"])
-          assert all(data[k] for k in ("stops", "routes", "patterns"))
+          git show HEAD:backend/data/transjakarta-topology.json > /tmp/versioned-topology.json
+          TRANSITKITA_GTFS_PATH=/tmp/versioned-topology.json python - <<'PY'
+          from app.main import _gtfs_snapshot
+          import re
+          feed = _gtfs_snapshot()
+          assert feed["source"] == "https://gtfs.transjakarta.co.id/files/file_gtfs.zip"
+          assert re.fullmatch(r"[0-9a-f]{64}", feed["source_sha256"])
+          assert all(feed[k] for k in ("stops", "routes", "patterns"))
+          print("Versioned release snapshot verified")
           PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "$target"
-          git commit -m "data: package validated operator topology for release"
-          git push origin HEAD:refs/heads/feature/final-development
