@@ -1,0 +1,39 @@
+name: TransitKita pinned security update
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/final-development]
+    paths: ['.github/workflows/transitkita-security-update.yml']
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.ref == 'refs/heads/feature/final-development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply audited patch and verify before commit
+        working-directory: web
+        run: |
+          npm install --save-exact next@16.4.6
+          npm audit --omit=dev --audit-level=moderate
+          npm run build
+          git diff --exit-code -- ../.github || exit 1
+      - name: Commit only manifest and lockfile
+        run: |
+          git config user.name 'transitkita-security[bot]'
+          git config user.email 'transitkita-security[bot]@users.noreply.github.com'
+          git add web/package.json web/package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'security: update Next.js to audited 16.4.6'
+          git push origin HEAD:feature/final-development
+      - name: Recheck audit and build
+        working-directory: web
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=moderate
+          npm run build
