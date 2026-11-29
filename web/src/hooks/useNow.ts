@@ -33,9 +33,10 @@ function subscribe(listener: () => void) {
   };
 }
 
-const getSnapshot = () => now || Date.now();
+const getSnapshot = () => now || 0;
+const getMinuteSnapshot = () => Math.floor(getSnapshot()/60000)*60000;
 const getServerSnapshot = () => null;
 
-export function useNow(): number | null {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+export function useNow(resolution: 1000 | 60000 = 1000): number | null {
+  return useSyncExternalStore(subscribe, resolution===60000?getMinuteSnapshot:getSnapshot, getServerSnapshot);
 }
