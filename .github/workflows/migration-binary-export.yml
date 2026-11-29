@@ -1,0 +1,21 @@
+name: TransitKita verified binary export
+on:
+  push:
+    branches: [migration/verified-binary-export]
+    paths: ['.github/workflows/migration-binary-export.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export exact versioned favicon bytes
+        run: |
+          git hash-object web/src/app/favicon.ico
+          echo FAVICON_BASE64_BEGIN
+          base64 -w 1000 web/src/app/favicon.ico
+          echo FAVICON_BASE64_END
