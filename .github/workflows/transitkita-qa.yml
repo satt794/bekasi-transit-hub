@@ -65,6 +65,21 @@ jobs:
           assert all(r["points"][0]["id"] == origin and r["points"][-1]["id"] == destination for r in routes)
           print("Real GTFS API smoke test passed")
           PY
+      - name: Verify live official LRT API
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+          response = TestClient(app).get("/api/lrt/schedule")
+          assert response.status_code == 200, response.text
+          data = response.json()
+          stations = data["stations"]
+          assert len(stations) >= 18, len(stations)
+          assert any("Bekasi Barat" in s for s in stations)
+          assert all(days["biasa"] and days["libur"] for days in stations.values())
+          print("Official LRT API verified:", len(stations), "stations")
+          PY
       - name: Verify production snapshot provisioning
         working-directory: backend
         run: |
