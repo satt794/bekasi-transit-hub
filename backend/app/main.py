@@ -222,3 +222,47 @@ async def station_transjakarta(
         generated_at=now_wib(),
         integration=integration,
     )
+
+
+# Static, operator-sourced GTFS topology. No remote downloads in requests.
+from functools import lru_cache
+from pathlib import Path as FilePath
+import json
+import os
+from gtfs_topology import direct_candidates, station_points
+
+@lru_cache(maxsize=1)
+def _gtfs_snapshot():
+    path = FilePath(os.environ.get("TRANSITKITA_GTFS_PATH", str(FilePath(__file__).resolve().parents[1] / "data" / "transjakarta-topology.json")))
+    try:
+        with path.open(encoding="utf-8") as f:
+            data = json.load(f)
+        if not all(data.get(k) for k in ("stops", "routes", "patterns")):
+            raise ValueError("Incomplete snapshot")
+        return data
+    except (OSError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="Dataset GTFS terverifikasi belum tersedia.")
+
+@app.get("/api/gtfs/stops", tags=["transjakarta"])
+def gtfs_stops(q: Annotated[str, Query(min_length=2, max_length=100)]):
+    feed = _gtfs_snapshot()
+    query = q.strip().casefold()
+    if len(query) < 2:
+        return {"stops": []}
+    ids = [i for i, s in feed["stops"].items() if query in s["name"].casefold()][:30]
+    return {"stops": station_points(feed, ids)}
+
+@app.get("/api/gtfs/direct", tags=["transjakarta"])
+def gtfs_direct(
+    origin: Annotated[str, Query(min_length=1, max_length=150)],
+    destination: Annotated[str, Query(min_length=1, max_length=150)],
+):
+    feed = _gtfs_snapshot()
+    if origin not in feed["stops"] or destination not in feed["stops"] or origin == destination:
+        raise HTTPException(status_code=422, detail="Pilih dua halte berbeda yang terdaftar.")
+    candidates = direct_candidates(feed, origin, destination)[:10]
+    return {"scope": feed["scope"], "routes": [
+        {"route": item["route"], "name": feed["routes"][item["route"]]["name"],
+         "headsign": item["headsign"], "points": station_points(feed, item["stops"])}
+        for item in candidates
+    ]}
