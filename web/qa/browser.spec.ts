@@ -400,7 +400,8 @@ test("operator schedule pages disclose data limitations and link safely to offic
  await page.goto(base);
  await page.getByRole("button",{name:"MRT Jakarta",exact:true}).click();
  const mrt=page.locator("section").filter({has:page.getByRole("heading",{name:"Informasi perjalanan MRT",exact:true})});
- await expect(mrt.getByText(/belum menarik jadwal otomatis/)).toBeVisible();
+ await expect(mrt.getByText(/Jadwal pertama dan terakhir ditampilkan jika snapshot operator tersedia/)).toBeVisible();
+ await expect(mrt.getByText(/belum menerima jadwal setiap keberangkatan atau feed gangguan MRT/)).toBeVisible();
  await expect(mrt.getByText(/bukan jaminan layanan normal/)).toBeVisible();
  const mrtLink=mrt.getByRole("link",{name:"Buka situs resmi MRT Jakarta"});
  await expect(mrtLink).toHaveAttribute("href","https://jakartamrt.co.id/");
