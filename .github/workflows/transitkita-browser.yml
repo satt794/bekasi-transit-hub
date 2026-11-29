@@ -53,7 +53,7 @@ jobs:
           npx playwright test qa/browser.spec.ts --workers=1
           mkdir -p /tmp/transitkita-audit
           CHROME_PATH="$(command -v google-chrome || command -v chromium)" npx --yes lighthouse@12.8.2 http://127.0.0.1:3000/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=/tmp/transitkita-audit/lighthouse.json --quiet
-          node -e 'const r=require("/tmp/transitkita-audit/lighthouse.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100));'
+          node -e 'const r=require("/tmp/transitkita-audit/lighthouse.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100));for(const k of ["first-contentful-paint","largest-contentful-paint","total-blocking-time","cumulative-layout-shift","speed-index","server-response-time","mainthread-work-breakdown","unused-javascript","render-blocking-resources"]){const a=r.audits[k];if(a)console.log(k,a.displayValue??a.numericValue??a.score);}'
       - name: Upload release audit reports
         if: always()
         uses: actions/upload-artifact@v4
