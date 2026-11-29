@@ -127,7 +127,7 @@ jobs:
 
   rail-sources:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -145,6 +145,17 @@ jobs:
         run: npx playwright test qa/rail-sources.spec.ts --workers=1
       - name: Collect verified MRT station timetable snapshot
         run: npx playwright test qa/mrt-collect.spec.ts --workers=1
+      - name: Verify MRT snapshot is served by a production build
+        run: |
+          cp /tmp/mrt-schedule.json public/mrt-schedule.json
+          npm run build
+          npm run start -- --port 3001 >/tmp/mrt-release-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/mrt-schedule.json -o /tmp/mrt-served.json; then break; fi
+            sleep 1
+          done
+          cmp /tmp/mrt-schedule.json /tmp/mrt-served.json
+          node -e 'const s=require("/tmp/mrt-served.json");if(s.stations.length!==13||new Set(s.stations.map(x=>x.source)).size!==13)process.exit(1);console.log("MRT production snapshot: 13 unique station sources");'
       - uses: actions/upload-artifact@v4
         with:
           name: mrt-station-schedule
