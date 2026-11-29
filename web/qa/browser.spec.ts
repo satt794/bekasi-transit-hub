@@ -295,3 +295,36 @@ test("route comparison deduplicates identical routes and does not invent duratio
  await expect(comparison.getByText(/bukan jaminan tercepat atau termurah/)).toBeVisible();
  await expect(comparison.getByRole("button")).toHaveAttribute("aria-pressed","true");
 });
+
+test("route engine: continuity, known stations, transfer links and preference objectives",async()=>{
+ const {multiRoute,multiStations,compareRoutes}=await import("../src/lib/multimodal");
+ const {suggestRoute}=await import("../src/lib/network");
+ const cases=[["BKS","BOO"],["CKR","TNG"],["RK","MRT:Bundaran HI"],["LRT:Jatimulya","LRT:Harjamukti"],["MRT:Lebak Bulus","LRT:Jatimulya"],["CW","LRT:Cikoko"],["JAKK","TPK"],["BKS","MRT:Bundaran HI"]];
+ const walking=new Set(["SUD|MRT:Dukuh Atas","SUD|LRT:Dukuh Atas","MRT:Dukuh Atas|LRT:Dukuh Atas","CW|LRT:Cikoko"].flatMap(s=>[s,s.split("|").reverse().join("|")]));
+ for(const [a,b] of cases)for(const [from,to] of [[a,b],[b,a]]){
+  const routes=(["transfers","stops"] as const).map(p=>multiRoute(from,to,p));
+  for(const route of routes){
+   expect(route).not.toBeNull();
+   const legs=route!;
+   expect(legs[0].from).toBe(from);
+   expect(legs.at(-1)?.to).toBe(to);
+   for(let i=0;i<legs.length;i++){
+    const l=legs[i];
+    if(i)expect(l.from).toBe(legs[i-1].to);
+    expect(l.stops[0]).toBe(l.from);
+    expect(l.stops.at(-1)).toBe(l.to);
+    expect(new Set(l.stops).size).toBe(l.stops.length);
+    for(const id of l.stops)expect(Object.hasOwn(multiStations,id)).toBeTruthy();
+    if(l.mode==="Jalan kaki")expect(walking.has(l.from+"|"+l.to)).toBeTruthy();
+    else expect(Object.hasOwn(multiStations,l.toward!)).toBeTruthy();
+   }
+  }
+  const [fewBoardings,fewStops]=routes.map(r=>r!.filter(l=>l.mode!=="Jalan kaki"));
+  expect(fewBoardings.length).toBeLessThanOrEqual(fewStops.length);
+  expect(fewStops.reduce((n,l)=>n+l.stops.length-1,0)).toBeLessThanOrEqual(fewBoardings.reduce((n,l)=>n+l.stops.length-1,0));
+  expect(compareRoutes(from,to).length).toBeGreaterThan(0);
+ }
+ expect(multiRoute("BKS","BKS")).toBeNull();
+ expect(multiRoute("__proto__","BKS")).toBeNull();
+ expect(suggestRoute("BKS","not-a-station")).toBeNull();
+});
