@@ -16,5 +16,6 @@
       "src": "/(.*)",
       "dest": "api/index.py"
     }
-  ]
+  ],
+  "installCommand": "python3 prepare_gtfs.py"
 }
