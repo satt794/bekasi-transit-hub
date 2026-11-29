@@ -30,8 +30,8 @@ jobs:
       - name: Audit production dependencies
         run: |
           mkdir -p /tmp/transitkita-audit
-          npm audit --omit=dev --audit-level=high --json > /tmp/transitkita-audit/npm-audit.json || audit_status=$?
-          node -e 'const r=require("/tmp/transitkita-audit/npm-audit.json");if(!r.metadata?.vulnerabilities)process.exit(2);console.log("Production dependency vulnerabilities:",JSON.stringify(r.metadata.vulnerabilities));if(r.metadata.vulnerabilities.high||r.metadata.vulnerabilities.critical)process.exit(1);'
+          npm audit --omit=dev --audit-level=moderate --json > /tmp/transitkita-audit/npm-audit.json || audit_status=$?
+          node -e 'const r=require("/tmp/transitkita-audit/npm-audit.json");if(!r.metadata?.vulnerabilities)process.exit(2);console.log("Production dependency vulnerabilities:",JSON.stringify(r.metadata.vulnerabilities));if(r.metadata.vulnerabilities.moderate||r.metadata.vulnerabilities.high||r.metadata.vulnerabilities.critical)process.exit(1);'
           test "${audit_status:-0}" -eq 0
       - name: Verify versioned operator assets
         run: |
