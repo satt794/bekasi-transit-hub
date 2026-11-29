@@ -2,6 +2,9 @@
 import {useEffect,useState} from "react";
 type Station={name:string;source:string;directions:{toward:string;first:string;last:string}[]};
 type Snapshot={retrieved_at:string;stations:Station[]};
+function isOfficialStation(source:string){
+ try{const u=new URL(source);return u.origin==="https://jakartamrt.co.id"&&["/layanan-pelanggan/stasiun/stasiun-","/id/stasiun/stasiun-"].some(p=>u.pathname.startsWith(p));}catch{return false;}
+}
 export function MrtStationSchedule(){
  const [data,setData]=useState<Snapshot|null>(null),[selected,setSelected]=useState(0),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
  useEffect(()=>{
@@ -9,7 +12,7 @@ export function MrtStationSchedule(){
   fetch("/mrt-schedule.json",{signal:controller.signal}).then(async r=>{
    if(!r.ok)throw Error("unavailable");
    const d=await r.json() as Snapshot;
-   if(!Array.isArray(d.stations)||d.stations.length!==13||!Number.isFinite(Date.parse(d.retrieved_at))||d.stations.some(s=>!s.name||!s.source.startsWith("https://jakartamrt.co.id/layanan-pelanggan/stasiun/")||!s.directions?.length||s.directions.some(x=>!x.toward||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.first)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.last)||x.first>x.last)))throw Error("invalid schedule");
+   if(!Array.isArray(d.stations)||d.stations.length!==13||!Number.isFinite(Date.parse(d.retrieved_at))||d.stations.some(s=>!s.name||!isOfficialStation(s.source)||!s.directions?.length||s.directions.some(x=>!x.toward||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.first)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.last)||x.first>x.last)))throw Error("invalid schedule");
    if(active){setData(d);setSelected(0);setError(false);}
   }).catch(()=>{if(active)setError(true);});
   return()=>{active=false;controller.abort();};
