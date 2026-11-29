@@ -464,3 +464,21 @@ test("bus transfer alternative displays both directional legs and clears stale r
  await bus.getByLabel("Halte bus tujuan").fill("Baru");
  await expect(bus.getByRole("heading",{name:"Transit di Halte Transit Uji",exact:true})).toHaveCount(0);
 });
+
+test("LRT station timetable switches day and station and retries unavailable upstream",async({page})=>{
+ let available=false;
+ await page.route("**/api/lrt/schedule",route=>available?route.fulfill({json:{source:"https://lrtjabodebek.kai.id/jadwal-keberangkatan",retrieved_at:"2026-11-29T01:00:00Z",stations:{"Bekasi Barat":{biasa:["06:10"],libur:["07:20"]},"Cawang":{biasa:["06:30"],libur:["08:40"]}}}}):route.fulfill({status:503,json:{detail:"Unavailable"}}));
+ await page.goto(base);
+ await page.getByRole("button",{name:"LRT Jabodebek",exact:true}).click();
+ const board=page.getByRole("region",{name:"Jadwal keberangkatan LRT"});
+ await expect(board.getByText("Jadwal resmi belum dapat dimuat.")).toBeVisible();
+ available=true;
+ await board.getByRole("button",{name:"Coba lagi"}).click();
+ await expect(board.getByText("06:10 WIB",{exact:true})).toBeVisible();
+ await board.getByLabel("Jenis hari").selectOption("libur");
+ await expect(board.getByText("07:20 WIB",{exact:true})).toBeVisible();
+ await expect(board.getByText("06:10 WIB",{exact:true})).toHaveCount(0);
+ await board.getByLabel("Stasiun LRT").selectOption("Cawang");
+ await expect(board.getByText("08:40 WIB",{exact:true})).toBeVisible();
+ await expect(board.getByText(/Arah kereta belum dipetakan/)).toBeVisible();
+});
