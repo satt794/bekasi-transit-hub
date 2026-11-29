@@ -160,6 +160,7 @@ test("nearby API rejects malformed and oversized requests before contacting prov
  const url=base+"/api/nearby";
  for(const c of [
  {body:"not json",type:"text/plain",status:415},
+ {body:"{}",type:"application/jsonx",status:415},
  {body:"{",type:"application/json",status:400},
  {body:JSON.stringify({lat:"-6.2",lon:106.8}),type:"application/json",status:400},
  {body:JSON.stringify({lat:91,lon:106.8}),type:"application/json",status:400},
@@ -242,4 +243,20 @@ test("cross-mode diagram and operator information disclose data limits",async({p
  const info=page.getByRole("region",{name:"Informasi operasional"});
  await expect(info.getByText(/belum menerima feed gangguan langsung/)).toBeVisible();
  await expect(info.getByRole("link")).toHaveCount(4);
+});
+
+test("cross-mode history survives reload and favorites reopen correct route",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("BKS");
+ await planner.locator("select").nth(1).selectOption("MRT:Bundaran HI");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"KRL · Bekasi → MRT · Bundaran HI",exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole("heading",{name:"KRL · Bekasi → MRT · Bundaran HI",exact:true})).toBeVisible();
+ await page.getByRole("navigation",{name:"Navigasi utama"}).getByRole("button",{name:"Beranda",exact:true}).click();
+ await page.getByRole("button",{name:"☆ Simpan rute pilihan",exact:true}).click();
+ await expect(page.getByRole("button",{name:"★ Hapus dari favorit",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Bekasi → MRT · Bundaran HI",exact:true}).first().click();
+ await expect(page.getByRole("heading",{name:"KRL · Bekasi → MRT · Bundaran HI",exact:true})).toBeVisible();
 });
