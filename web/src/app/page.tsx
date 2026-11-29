@@ -65,7 +65,7 @@ export default function DashboardPage(){
  const [notice,setNotice]=useState("");
  useEffect(()=>{const p=new URLSearchParams(window.location.search);const from=p.get("from")||"",to=p.get("to")||"";if(Object.prototype.hasOwnProperty.call(multiStations,from)&&Object.prototype.hasOwnProperty.call(multiStations,to)&&from!==to){setSelection({origin:from,destination:to});const cross=[from,to].some(id=>id.startsWith("MRT:")||id.startsWith("LRT:"));if(cross){setMultiSeed({from,to});setTab("Antarmoda");}else{setQuery({from,to});setTab("Rute");}}},[]);
  const now=useNow(tab==="KRL"||tab==="Rute"?1000:60000);
- const stations=useApi<StationsResponse>(endpoints.stations());
+ const stations=useApi<StationsResponse>(tab==="KRL"||tab==="Bus"||tab==="Rute"?endpoints.stations():null);
  const all=useMemo(()=>networkStations(stations.data?.all??BEKASI_STATIONS),[stations.data]);
  const schedule=useApi<DeparturesResponse>(tab==="KRL"?endpoints.departures(stationId,expanded?16:8):null,15000);
  const trips=useApi<TripsResponse>(tab==="Rute"&&query?endpoints.trips(query.from,query.to,8):null,30000);
