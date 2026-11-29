@@ -56,6 +56,10 @@ for(const source of sources){
     return null;
    });
    console.log("Official MRT schedule section",JSON.stringify(section));
+   const links=await page.evaluate(()=>[...new Set([...document.querySelectorAll("a[href]")].map(a=>a.getAttribute("href")||"").filter(h=>h.includes("/layanan-pelanggan/stasiun/")))]);
+   console.log("Official MRT station links",JSON.stringify(links));
+   expect(section?.text).toMatch(/Ratangga Awal\s+\d{2}:\d{2} WIB/);
+   expect(section?.text).toMatch(/Ratangga Akhir\s+\d{2}:\d{2} WIB/);
   }
   console.log("Official source structure",source.mode,JSON.stringify(structure));
   expect(structure.controls.length+structure.tables.length).toBeGreaterThan(0);
