@@ -1,4 +1,4 @@
-// Published LRT Jabodebek station-pair fare table, checked 2026-11-26.
+// Published LRT Jabodebek station-pair fare table, rechecked 2026-11-29: all 153 unordered pairs match both published peak and off-peak tables.
 // https://lrtjabodebek.kai.id/informasi-tarif
 // Values in hundreds of rupiah; off-peak table caps these fares at Rp10,000.
 const names=["Dukuh Atas","Setiabudi","Rasuna Said","Kuningan","Pancoran","Cikoko","Ciliwung","Cawang","Halim","Jatibening Baru","Cikunir I","Cikunir II","Bekasi Barat","Jatimulya","Harjamukti","Kampung Rambutan","Ciracas","TMII"];

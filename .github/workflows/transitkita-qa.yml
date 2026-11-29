@@ -17,4 +17,102 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt pytest
-      - run: python -m pytest -q
+      - run: python -m pytest -q tests test_gtfs_topology.py
+  gtfs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download official GTFS
+        run: |
+          mkdir -p /tmp/transitkita-gtfs
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 20 --max-time 120 --max-filesize 104857600 --retry 2 'https://gtfs.transjakarta.co.id/files/file_gtfs.zip' -o /tmp/transitkita-gtfs/source.zip
+          sha256sum /tmp/transitkita-gtfs/source.zip
+      - name: Validate real GTFS topology
+        run: python backend/gtfs_topology.py /tmp/transitkita-gtfs/source.zip /tmp/transitkita-gtfs/topology.json
+      - name: Install API dependencies for real snapshot smoke test
+        run: python -m pip install -r backend/requirements.txt
+      - name: Verify real GTFS through HTTP endpoints
+        working-directory: backend
+        env:
+          TRANSITKITA_GTFS_PATH: /tmp/transitkita-gtfs/topology.json
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app, _gtfs_snapshot
+          feed = _gtfs_snapshot()
+          client = TestClient(app)
+          for pattern in feed["patterns"]:
+              calls = pattern["calls"]
+              pairs = [(a["id"], b["id"]) for i, a in enumerate(calls) if a["board"] for b in calls[i+1:] if b["alight"] and a["id"] != b["id"]]
+              if pairs:
+                  origin, destination = pairs[0]
+                  break
+          else:
+              raise AssertionError("No boardable route")
+          name = feed["stops"][origin]["name"]
+          response = client.get("/api/gtfs/stops", params={"q": name[:100]})
+          assert response.status_code == 200 and response.json()["stops"]
+          response = client.get("/api/gtfs/direct", params={"origin": origin, "destination": destination})
+          assert response.status_code == 200
+          routes = response.json()["routes"]
+          assert routes
+          assert all(r["points"][0]["id"] == origin and r["points"][-1]["id"] == destination for r in routes)
+          print("Real GTFS API smoke test passed")
+          PY
+      - name: Verify live official LRT API
+        working-directory: backend
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+          response = TestClient(app).get("/api/lrt/schedule")
+          assert response.status_code == 200, response.text
+          data = response.json()
+          stations = data["stations"]
+          assert len(stations) >= 18, len(stations)
+          assert any("Bekasi Barat" in s for s in stations)
+          assert all(days["biasa"] and days["libur"] for days in stations.values())
+          print("Official LRT API verified:", len(stations), "stations")
+          PY
+      - name: Verify production snapshot provisioning
+        working-directory: backend
+        run: |
+          python prepare_gtfs.py
+          python - <<'PY'
+          from app.main import _gtfs_snapshot
+          feed = _gtfs_snapshot()
+          assert len(feed["source_sha256"]) == 64
+          assert feed["stops"] and feed["routes"] and feed["patterns"]
+          print("Default production snapshot loaded successfully")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-transjakarta-topology
+          path: /tmp/transitkita-gtfs/topology.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-gtfs-snapshot
+          path: backend/data/transjakarta-topology.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify versioned release snapshot
+        working-directory: backend
+        run: |
+          git show HEAD:backend/data/transjakarta-topology.json > /tmp/versioned-topology.json
+          TRANSITKITA_GTFS_PATH=/tmp/versioned-topology.json python - <<'PY'
+          from app.main import _gtfs_snapshot
+          import re
+          feed = _gtfs_snapshot()
+          assert feed["source"] == "https://gtfs.transjakarta.co.id/files/file_gtfs.zip"
+          assert re.fullmatch(r"[0-9a-f]{64}", feed["source_sha256"])
+          assert all(feed[k] for k in ("stops", "routes", "patterns"))
+          print("Versioned release snapshot verified")
+          PY

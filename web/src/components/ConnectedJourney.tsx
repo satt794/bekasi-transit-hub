@@ -12,7 +12,7 @@ export function ConnectedJourney({from,to}:{from:string;to:string}) {
  const [retry,setRetry]=useState(0);
  useEffect(()=>{
   const legs=suggestRoute(from,to);
-  if(!legs||legs.length<2)return;
+  if(!legs||legs.length<2){setResult({key,segments:null,error:false});return;}
   const controller=new AbortController();
   let active=true;
   async function load(){
@@ -22,7 +22,7 @@ export function ConnectedJourney({from,to}:{from:string;to:string}) {
     const segments:Segment[]=[];
     for(let i=0;i<data.length;i++){
      const item=data[i];
-     const trip=item.trips.filter(t=>Date.parse(t.departs_at)>=earliest&&Date.parse(t.arrives_at)>Date.parse(t.departs_at))
+     const trip=item.trips.filter(t=>Number.isFinite(Date.parse(t.departs_at))&&Number.isFinite(Date.parse(t.arrives_at))&&Date.parse(t.departs_at)>=earliest&&Date.parse(t.arrives_at)>Date.parse(t.departs_at))
       .sort((a,b)=>Date.parse(a.arrives_at)-Date.parse(b.arrives_at))[0];
      if(!trip){if(active)setResult({key,segments:null,error:false});return;}
      segments.push({leg:legs![i],trip,provider:item.source.provider,stale:item.source.stale});
@@ -47,6 +47,7 @@ export function ConnectedJourney({from,to}:{from:string;to:string}) {
     <p>{formatClock(trip.departs_at)} WIB → {stationNames[leg.to]} · {formatClock(trip.arrives_at)} WIB</p>
     <small>Sumber: {provider}{stale?" · Data cadangan / mungkin kedaluwarsa":""}</small>
    </article>)}
+   {segments.some(s=>s.stale)&&<p role="status">Sebagian jadwal menggunakan data cadangan atau mungkin kedaluwarsa. Konfirmasi setiap keberangkatan dan jangan mengandalkan koneksi ini sebagai jadwal pasti.</p>}
    <p>Total estimasi: {Math.round((Date.parse(segments[segments.length-1].trip.arrives_at)-Date.parse(segments[0].trip.departs_at))/60000)} menit · {segments.length-1} transit</p>
   </>}
   <button type="button" onClick={()=>{setResult(null);setRetry(n=>n+1);}}>Perbarui jadwal sambungan</button>

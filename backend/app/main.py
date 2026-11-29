@@ -208,13 +208,10 @@ async def station_transjakarta(
         integration = StationBusIntegration(
             station_id=station.id,
             station_name=station.name,
-            nearest_bus_stop=f"Pemberhentian Angkutan Feeder Stasiun {station.name}",
-            distance_m=100,
-            walking_time_min=2,
-            transfer_guide=(
-                "Pintu keluar stasiun terhubung dengan akses angkutan pengumpan "
-                "dan ojek daring menuju koridor utama."
-            ),
+            nearest_bus_stop=None,
+            distance_m=None,
+            walking_time_min=None,
+            transfer_guide="Belum ada data integrasi halte terverifikasi untuk stasiun ini.",
             routes=[],
         )
     return StationTransitHubResponse(
@@ -222,3 +219,77 @@ async def station_transjakarta(
         generated_at=now_wib(),
         integration=integration,
     )
+
+
+# Static, operator-sourced GTFS topology. No remote downloads in requests.
+from functools import lru_cache
+from pathlib import Path as FilePath
+import json
+import os
+from gtfs_topology import direct_candidates, station_points, transfer_candidates
+
+@lru_cache(maxsize=1)
+def _gtfs_snapshot():
+    path = FilePath(os.environ.get("TRANSITKITA_GTFS_PATH", str(FilePath(__file__).resolve().parents[1] / "data" / "transjakarta-topology.json")))
+    try:
+        with path.open(encoding="utf-8") as f:
+            data = json.load(f)
+        if not all(data.get(k) for k in ("stops", "routes", "patterns")):
+            raise ValueError("Incomplete snapshot")
+        return data
+    except (OSError, ValueError, TypeError):
+        raise HTTPException(status_code=503, detail="Dataset GTFS terverifikasi belum tersedia.")
+
+@app.get("/api/gtfs/stops", tags=["transjakarta"])
+def gtfs_stops(q: Annotated[str, Query(min_length=2, max_length=100)]):
+    feed = _gtfs_snapshot()
+    query = q.strip().casefold()
+    if len(query) < 2:
+        return {"stops": []}
+    ids = [i for i, s in feed["stops"].items() if query in s["name"].casefold()][:30]
+    return {"stops": station_points(feed, ids)}
+
+@app.get("/api/gtfs/direct", tags=["transjakarta"])
+def gtfs_direct(
+    origin: Annotated[str, Query(min_length=1, max_length=150)],
+    destination: Annotated[str, Query(min_length=1, max_length=150)],
+):
+    feed = _gtfs_snapshot()
+    if origin not in feed["stops"] or destination not in feed["stops"] or origin == destination:
+        raise HTTPException(status_code=422, detail="Pilih dua halte berbeda yang terdaftar.")
+    candidates = direct_candidates(feed, origin, destination)[:10]
+    return {"scope": feed["scope"], "routes": [
+        {"route": item["route"], "name": feed["routes"][item["route"]]["name"],
+         "headsign": item["headsign"], "points": station_points(feed, item["stops"])}
+        for item in candidates
+    ]}
+
+
+@app.get("/api/gtfs/transfer", tags=["transjakarta"])
+def gtfs_transfer(
+    origin: Annotated[str, Query(min_length=1, max_length=150)],
+    destination: Annotated[str, Query(min_length=1, max_length=150)],
+):
+    feed = _gtfs_snapshot()
+    if origin not in feed["stops"] or destination not in feed["stops"] or origin == destination:
+        raise HTTPException(status_code=422, detail="Pilih dua halte berbeda yang terdaftar.")
+    routes = []
+    for item in transfer_candidates(feed, origin, destination):
+        routes.append({
+            "transfer": station_points(feed, [item["transfer"]])[0],
+            "legs": [
+                {"route": leg["route"], "name": feed["routes"][leg["route"]]["name"],
+                 "headsign": leg["headsign"], "points": station_points(feed, leg["stops"])}
+                for leg in item["legs"]
+            ],
+        })
+    return {"scope": "Topologi statis, maksimal satu transit pada ID halte yang sama; bukan jaminan koneksi atau layanan aktif.", "routes": routes}
+
+
+@app.get("/api/lrt/schedule", tags=["lrt"])
+def lrt_schedule():
+    from lrt_schedule import get_schedule
+    try:
+        return get_schedule()
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Jadwal resmi LRT belum dapat dimuat.") from exc

@@ -10,7 +10,8 @@ const patterns=[{mode:"MRT" as const,line:"Utara–Selatan",ids:ids("MRT",mrt)},
 export const multiStations:Record<string,string>={...Object.fromEntries(Object.entries(stationNames).map(([id,n])=>[id,"KRL · "+n])),...Object.fromEntries([...ids("MRT",mrt),...ids("LRT",bekasi),...ids("LRT",cibubur)].map(id=>[id,id.replace(":"," · ")]))};
 const links=[["SUD","MRT:Dukuh Atas"],["SUD","LRT:Dukuh Atas"],["MRT:Dukuh Atas","LRT:Dukuh Atas"],["CW","LRT:Cikoko"]];
 const hubs=["SUD","CW"];
-export function multiRoute(from:string,to:string):MultiLeg[]|null{
+export type RoutePreference="transfers"|"stops";
+export function multiRoute(from:string,to:string,preference:RoutePreference="transfers"):MultiLeg[]|null{
  if(from===to||!Object.prototype.hasOwnProperty.call(multiStations,from)||!Object.prototype.hasOwnProperty.call(multiStations,to))return null;
  type State={at:string;cost:number;legs:MultiLeg[]};
  const queue:State[]=[{at:from,cost:0,legs:[]}],best=new Map<string,number>([[from,0]]);
@@ -18,7 +19,7 @@ export function multiRoute(from:string,to:string):MultiLeg[]|null{
  const krlCache=new Map<string,MultiLeg[]>();
  const add=(state:State,legs:MultiLeg[])=>{
   if(!legs.length)return;const end=legs[legs.length-1].to;
-  const cost=state.cost+legs.reduce((n,l)=>n+(l.mode==="Jalan kaki"?300:1000+l.stops.length-1),0);
+  const cost=state.cost+legs.reduce((n,l)=>n+(l.mode==="Jalan kaki"?(preference==="stops"?1:300):(preference==="stops"?1000*(l.stops.length-1)+1:1000+l.stops.length-1)),0);
   if(cost>=(best.get(end)??Infinity))return;
   best.set(end,cost);queue.push({at:end,cost,legs:[...state.legs,...legs]});
  };
@@ -27,7 +28,7 @@ export function multiRoute(from:string,to:string):MultiLeg[]|null{
   if(s.cost!==best.get(s.at))continue;if(s.at===to)return s.legs;
   if(railNodes.includes(s.at))for(const target of railNodes){
    if(target===s.at)continue;const key=s.at+":"+target;
-   if(!krlCache.has(key))krlCache.set(key,(suggestRoute(s.at,target)||[]).map(l=>({...l,mode:"KRL" as const})));
+   if(!krlCache.has(key))krlCache.set(key,(suggestRoute(s.at,target,preference)||[]).map(l=>({...l,mode:"KRL" as const})));
    add(s,krlCache.get(key)!);
   }
   for(const p of patterns){
@@ -43,3 +44,8 @@ export function multiRoute(from:string,to:string):MultiLeg[]|null{
  return null;
 }
 export const multiSources={MRT:"https://jakartamrt.co.id/id/daftar-stasiun",LRT:"https://lrtjabodebek.kai.id/informasi-peta-rute",dukuh:"https://jakartamrt.co.id/id/info-terkini/transport-hub-simpang-temu-dukuh-atas-selesai-dibangun",cikoko:"https://lrtjabodebek.kai.id/pers/kai-layani-156490-pengguna-lrt-jabodebek-selama-momen-pergantian-tahun"};
+
+export function compareRoutes(from:string,to:string){
+ const choices=(["transfers","stops"] as const).flatMap(preference=>{const legs=multiRoute(from,to,preference);return legs?[{preference,legs,boardings:legs.filter(l=>l.mode!=="Jalan kaki").length,stops:legs.filter(l=>l.mode!=="Jalan kaki").reduce((n,l)=>n+l.stops.length-1,0),walks:legs.filter(l=>l.mode==="Jalan kaki").length}]:[]});
+ return choices.filter((c,i)=>choices.findIndex(x=>JSON.stringify(x.legs)===JSON.stringify(c.legs))===i);
+}

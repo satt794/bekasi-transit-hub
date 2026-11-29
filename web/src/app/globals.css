@@ -353,7 +353,7 @@ a {
 .tk-header:before,.tk-header:after{content:"";position:absolute;border:1px solid #ffffff19;border-radius:50%;pointer-events:none;width:360px;height:360px;right:-100px;top:-190px;}
 .tk-header:after{width:480px;height:480px;right:-160px;top:-250px;}
 .tk-headerinner{position:relative;z-index:1;}
-.tk-header h1{animation:tk-rise .35s ease-out;}
+.tk-header h1{animation:none;}
 .tk-main>.tk-card,.tk-main>.tk-nearby,.tk-main>.tk-guide,.tk-main>section{animation:tk-rise .38s cubic-bezier(.2,.8,.2,1) both;}
 .tk-main> :nth-child(2){animation-delay:45ms}.tk-main> :nth-child(3){animation-delay:85ms}
 @keyframes tk-rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
@@ -436,7 +436,7 @@ a {
 .tk-locate-link{display:flex;align-items:center;gap:7px;text-align:left;font-weight:600;color:#0f766e;min-height:44px}
 [data-theme=dark] .tk-locate-link{color:#5eead4}
 .tk-locate-link svg{width:18px;height:18px}
-.tk-home-left>* , .tk-home-right>*{animation:tk-rise .3s ease-out both}
+.tk-home-left>* , .tk-home-right>*{animation:none}
 .tk-home-right .tk-mapempty{min-height:230px}
 .tk-nearby-more{display:block;min-height:44px;margin:12px;font-weight:600;color:var(--tk-text)}
 .tk-home-layout .tk-mapcard>p[role=status]:empty{display:none}
@@ -445,3 +445,9 @@ a {
 @media(max-width:720px){.tk-brand{gap:8px}.tk-brand .tk-nav{order:3;flex-basis:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.tk-brand .tk-nav button{padding:8px 4px;font-size:12px;gap:4px}.tk-brand .tk-nav button svg{width:16px;height:16px}.tk-headerinner{padding-bottom:20px}}
 @media(max-width:360px){.tk-brand .tk-nav button svg{display:none}.tk-home-layout .tk-modes .tk-mode-brand{padding:8px;gap:6px}}
 @media(prefers-reduced-motion:reduce){.tk-home-left>*,.tk-home-right>*,.tk-home-layout .tk-modes .tk-mode-brand{animation:none!important;transition:none!important;transform:none!important}}
+
+.tk-station-suggestions{display:grid;gap:4px;padding:6px;border:1px solid var(--tk-border);background:var(--tk-card);border-radius:12px;}
+.tk-station-suggestions button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:10px 12px;min-height:44px;border-radius:8px;color:inherit;font-weight:600;}
+.tk-station-suggestions button:hover,.tk-station-suggestions button:focus-visible{background:var(--tk-soft);outline:2px solid #0d9488;outline-offset:-2px;}
+.tk-station-suggestions small{color:var(--tk-muted);font-weight:400;font-size:11px;}
+.tk-station-suggestions p{padding:8px;}

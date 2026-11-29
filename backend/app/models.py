@@ -198,9 +198,9 @@ class TransjakartaRoute(BaseModel):
 class StationBusIntegration(BaseModel):
     station_id: str
     station_name: str
-    nearest_bus_stop: str
-    distance_m: int
-    walking_time_min: int
+    nearest_bus_stop: str | None
+    distance_m: int | None
+    walking_time_min: int | None
     transfer_guide: str
     routes: list[TransjakartaRoute] = []
 

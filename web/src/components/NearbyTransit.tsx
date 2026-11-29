@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 type Point={id:string;name:string;lat:number;lon:number;kind:string;distance:number;mode:string;fare:string};
 type Location={lat:number;lon:number;accuracy:number};
 type Element={id:number;type:string;lat?:number;lon?:number;center?:{lat:number;lon:number};tags?:Record<string,string>};
@@ -16,11 +16,19 @@ export function NearbyTransit({compact=false,onOpen}:{compact?:boolean;onOpen?:(
  const [selected,setSelected]=useState<Point|null>(null);
  const [manual,setManual]=useState(false);
  const [lat,setLat]=useState("");const [lon,setLon]=useState("");
+ const active=useRef<AbortController|null>(null);
+ const mounted=useRef(false);
+ const generation=useRef(0);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;active.current?.abort();};},[]);
  async function search(pos:Location){
+  if(!mounted.current)return;
+  const token=++generation.current;
+  active.current?.abort();
   setLocation(pos);setBusy(true);setStatus("");setPoints([]);setSelected(null);
   setFilter("Semua");
   setStatus("Lokasi diperoleh. Mencari transportasi sekitar…");
   const controller=new AbortController();
+  active.current=controller;
   const timer=setTimeout(()=>controller.abort(),32000);
   try{
    const res=await fetch("/api/nearby",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lat:pos.lat,lon:pos.lon}),signal:controller.signal,cache:"no-store"});
@@ -30,7 +38,7 @@ export function NearbyTransit({compact=false,onOpen}:{compact?:boolean;onOpen?:(
    const found:Point[]=[];const seen=new Set<string>();
    for(const el of data.elements){
     const p=el.center??{lat:el.lat,lon:el.lon};const t=el.tags??{};
-    if(typeof p.lat!=="number"||typeof p.lon!=="number")continue;
+    if(typeof p.lat!=="number"||typeof p.lon!=="number"||!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue;
     const d=distanceMeters(pos,{lat:p.lat,lon:p.lon});if(d>500)continue;
     const tags=[t.operator,t.network,t.brand,t.name].filter(Boolean).join(" ").toLowerCase();
     const kind=t.shop||t.amenity==="taxi"?"Patokan":t.railway||t.train==="yes"||t.subway==="yes"||t.light_rail==="yes"?"Stasiun":"Halte";
@@ -40,22 +48,27 @@ export function NearbyTransit({compact=false,onOpen}:{compact?:boolean;onOpen?:(
     const key=kind+name+":"+p.lat.toFixed(4)+":"+p.lon.toFixed(4);if(seen.has(key))continue;seen.add(key);
     found.push({id:el.type+el.id,name,lat:p.lat,lon:p.lon,kind,distance:d,mode,fare});
    }
+   if(!mounted.current||token!==generation.current)return;
    setPoints(found.sort((a,b)=>a.distance-b.distance));
    setStatus(found.length?"":"Tidak ditemukan transportasi atau patokan dalam radius 500 meter.");
-  }catch{setStatus("Lokasi berhasil ditemukan, tetapi data halte/stasiun belum tersedia. Tekan Coba lagi untuk memuat ulang.");}finally{clearTimeout(timer);setBusy(false);}
+  }catch{if(mounted.current&&token===generation.current)setStatus("Lokasi berhasil ditemukan, tetapi data halte/stasiun belum tersedia. Tekan Coba lagi untuk memuat ulang.");}finally{clearTimeout(timer);if(active.current===controller)active.current=null;if(mounted.current&&token===generation.current)setBusy(false);}
  }
  function locate(){
   if(!window.isSecureContext||!navigator.geolocation){setStatus("GPS membutuhkan browser yang mendukung lokasi melalui HTTPS. Gunakan lokasi manual.");setManual(true);return;}
   setBusy(true);setStatus("Meminta izin lokasi…");
-  const success=(p:GeolocationPosition)=>{void search({lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy});};
+  const token=++generation.current;
+  active.current?.abort();
+  const current=()=>mounted.current&&generation.current===token;
+  const success=(p:GeolocationPosition)=>{if(!current())return;void search({lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy});};
   const failure=(e:GeolocationPositionError)=>{
+   if(!current())return;
    if(e.code===1){setBusy(false);setManual(true);setStatus("Izin lokasi ditolak. Buka pengaturan situs/browser dan izinkan Lokasi, atau gunakan koordinat manual.");return;}
    setStatus("GPS presisi belum tersedia. Mencoba lokasi perkiraan…");
-   navigator.geolocation.getCurrentPosition(success,err=>{setBusy(false);setManual(true);setStatus(err.code===1?"Izin lokasi ditolak. Gunakan lokasi manual.":"Perangkat tidak dapat menentukan lokasi. Aktifkan layanan lokasi atau gunakan koordinat manual.");},{enableHighAccuracy:false,timeout:12000,maximumAge:120000});
+   navigator.geolocation.getCurrentPosition(success,err=>{if(!current())return;setBusy(false);setManual(true);setStatus(err.code===1?"Izin lokasi ditolak. Gunakan lokasi manual.":"Perangkat tidak dapat menentukan lokasi. Aktifkan layanan lokasi atau gunakan koordinat manual.");},{enableHighAccuracy:false,timeout:12000,maximumAge:120000});
   };
   navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
  }
- const visible=points.filter(p=>filter==="Semua"||p.kind===filter);
+ const visible=useMemo(()=>points.filter(p=>filter==="Semua"||p.kind===filter),[points,filter]);
  const zoom=16;
  const scale=256*2**zoom;
  function project(p:{lat:number;lon:number}){

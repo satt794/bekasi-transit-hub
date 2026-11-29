@@ -39,13 +39,13 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
   const scrollLeftRef = useRef(0);
 
   // Ambil data integrasi bus di stasiun aktif
-  const { data: hubData, loading: hubLoading } = useApi<StationTransitHubResponse>(
+  const { data: hubData, loading: hubLoading, error: hubError, reload: reloadHub } = useApi<StationTransitHubResponse>(
     endpoints.stationTransjakarta(currentStation.id),
     60_000,
   );
 
   // Ambil seluruh rute Transjakarta & Trans Patriot se-Jabodetabek
-  const { data: allRoutesData, loading: allLoading } = useApi<TransjakartaResponse>(
+  const { data: allRoutesData, loading: allLoading, error: allError, reload: reloadAll } = useApi<TransjakartaResponse>(
     endpoints.transjakartaRoutes(),
     300_000,
   );
@@ -150,8 +150,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
           Transjakarta & Jaringan Bus Se-Jabodetabek
         </h2>
         <p className={styles.subtitle}>
-          Koneksi lanjutan multi-modal dari peron KRL ke seluruh koridor BRT Transjakarta (1–14), bus kota
-          Trans Patriot Bekasi, serta rute perbatasan Bogor, Depok, dan Tangerang
+          Direktori referensi koneksi KRL dan bus di Jabodetabek, termasuk Transjakarta, Trans Patriot dan layanan perbatasan. Cakupan mengikuti data yang tersedia; konfirmasi arah dan layanan pada operator.
         </p>
       </div>
 
@@ -200,7 +199,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
             >
               <span className={styles.tabIcon}>🗺️</span>
               <span>Jaringan Se-Jabodetabek</span>
-              <span className={styles.tabCount}>{allRoutes.length || 30}</span>
+              <span className={styles.tabCount}>{allRoutes.length}</span>
             </button>
             <button
               type="button"
@@ -229,13 +228,14 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
       {/* TAB 1: Hub Stasiun Terpilih */}
       {activeTab === "station_hub" && (
         <div className={styles.tabContent}>
-          {hubLoading && !hubData ? (
+          {hubError && !hubData ? (<div role="alert"><p>Data koneksi bus belum dapat dimuat. Ini bukan berarti tidak ada layanan.</p><button type="button" onClick={reloadHub}>Coba lagi</button></div>) : hubLoading && !hubData ? (
             <div className={styles.skeletonGrid}>
               <span className="skeleton" style={{ width: "100%", height: 110, borderRadius: 12 }} />
               <span className="skeleton" style={{ width: "100%", height: 110, borderRadius: 12 }} />
             </div>
           ) : (
             <>
+              {hubError && <p role="status">Pembaruan gagal. Data koneksi terakhir masih ditampilkan.</p>}
               {/* Info Halte Terdekat */}
               <div className={styles.hubOverviewCard}>
                 <div className={styles.hubIconBox}>
@@ -245,11 +245,11 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
                   <div className={styles.hubTitleRow}>
                     <span className={styles.hubLabel}>Halte / Titik Integrasi Terdekat</span>
                     <span className={styles.distanceBadge}>
-                      ⚡ {integration?.distance_m ?? 80} m · ±{integration?.walking_time_min ?? 2} mnt jalan kaki
+                      {typeof integration?.distance_m === "number" ? `${integration.distance_m} m` : "Jarak belum tersedia"} · {typeof integration?.walking_time_min === "number" ? `±${integration.walking_time_min} mnt jalan kaki` : "Waktu jalan kaki belum tersedia"}
                     </span>
                   </div>
                   <h3 className={styles.hubStopName}>
-                    {integration?.nearest_bus_stop || `Halte Stasiun ${currentStation.name}`}
+                    {integration?.nearest_bus_stop || "Nama halte terdekat belum tersedia"}
                   </h3>
                   <p className={styles.hubGuideText}>{integration?.transfer_guide}</p>
                 </div>
@@ -261,11 +261,10 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
                   <span className={styles.emptyIcon}>ℹ️</span>
                   <div>
                     <h4 className={styles.emptyTitle}>
-                      Belum ada rute BRT Transjakarta langsung di stasiun ini
+                      Belum ada koneksi bus yang tercatat untuk stasiun ini
                     </h4>
                     <p className={styles.emptyDesc}>
-                      Tersedia angkutan pengumpan lokal / ojek daring menuju koridor utama Transjakarta
-                      terdekat (seperti Halte Summarecon Bekasi atau Terminal Bekasi). Cek tab{" "}
+                      Periksa alternatif angkutan lokal dan lokasi halte melalui menu Sekitar. Cek tab{" "}
                       <strong>Jaringan Se-Jabodetabek</strong> untuk rute utama menuju Jakarta dan Bodetabek.
                     </p>
                     <button
@@ -290,9 +289,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
         <div className={styles.tabContent}>
           <div className={styles.allRoutesNotice}>
             <span>
-              🌐 <strong>Jaringan Transjakarta Se-Jabodetabek:</strong> Mencakup seluruh 14 Koridor Utama
-              BRT Jakarta, bus perbatasan Transjabodetabek koridor Bekasi, Depok, Bogor, dan Tangerang,
-              serta bus pengumpan stasiun KRL.
+              🌐 <strong>Jaringan Transjakarta Se-Jabodetabek:</strong> Direktori referensi koridor BRT, bus perbatasan, dan pengumpan stasiun KRL. Daftar belum menjamin cakupan lengkap atau layanan aktif.
             </span>
           </div>
 
@@ -302,6 +299,7 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
               <span className={styles.searchIcon}>🔍</span>
               <input
                 id="search-transjakarta"
+                aria-label="Cari rute bus"
                 type="text"
                 className={styles.searchInput}
                 placeholder="Cari rute (misal: B11, 13, D11, Koridor 1), tujuan (Ciledug, Depok, BSD, Monas, Tosari)..."
@@ -338,7 +336,8 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
             </div>
           </div>
 
-          {allLoading && allRoutes.length === 0 ? (
+          {allError && allRoutesData && <p role="status">Pembaruan gagal. Direktori terakhir masih ditampilkan.</p>}
+          {allError && !allRoutesData ? (<div role="alert"><p>Direktori bus belum dapat dimuat. Periksa koneksi internet.</p><button type="button" onClick={reloadAll}>Coba lagi</button></div>) : allLoading && allRoutes.length === 0 ? (
             <div className={styles.skeletonGrid}>
               <span className="skeleton" style={{ width: "100%", height: 120, borderRadius: 12 }} />
               <span className="skeleton" style={{ width: "100%", height: 120, borderRadius: 12 }} />
@@ -372,86 +371,10 @@ export function TransjakartaSection({ currentStation, onSelectRoute }: Props) {
       {activeTab === "transfer_guide" && (
         <div className={styles.tabContent}>
           <div className={styles.guideGrid}>
-            <div className={styles.guideCard}>
-              <div className={styles.guideCardHead}>
-                <span className={styles.guideStepNum}>1</span>
-                <div>
-                  <h4 className={styles.guideCardTitle}>Integrasi Langsung Skybridge Cakung (CUK)</h4>
-                  <span className={styles.guideBadge}>Paling Direkomendasikan</span>
-                </div>
-              </div>
-              <p className={styles.guideCardText}>
-                Stasiun KRL Cakung memiliki <strong>Jembatan Layang (Skybridge)</strong> langsung di
-                lantai 2 menuju Halte BRT Transjakarta Koridor 11 (Pulo Gebang - Kampung Melayu). Anda
-                tidak perlu keluar ke jalan raya, cukup tap kartu tiket antarmoda.
-              </p>
-              <div className={styles.guideCardTags}>
-                <span>KRL Cakung ⇄ TJ Koridor 11</span>
-                <span>Waktu Pindah: 1 Menit</span>
-                <span>Tarif TJ: Rp 3.500</span>
-              </div>
-            </div>
-
-            <div className={styles.guideCard}>
-              <div className={styles.guideCardHead}>
-                <span className={styles.guideStepNum}>2</span>
-                <div>
-                  <h4 className={styles.guideCardTitle}>Hub Terpadu Stasiun Bekasi (BKS)</h4>
-                  <span className={styles.guideBadgeSecondary}>Pusat Kota Bekasi</span>
-                </div>
-              </div>
-              <p className={styles.guideCardText}>
-                Keluar melalui <strong>Pintu Selatan Stasiun Bekasi</strong> untuk menaiki Bus Trans
-                Patriot Koridor 1 (menuju Harapan Indah) atau Trans Patriot Koridor 2 (menuju Summarecon
-                / Bantargebang). Untuk bus TJ B11/B12 ke Sudirman, dapat transit 5 menit ke Halte
-                Summarecon Mall Bekasi.
-              </p>
-              <div className={styles.guideCardTags}>
-                <span>Pintu Selatan St. Bekasi</span>
-                <span>Trans Patriot: Rp 4.000</span>
-                <span>Koneksi B11 / B12</span>
-              </div>
-            </div>
-
-            <div className={styles.guideCard}>
-              <div className={styles.guideCardHead}>
-                <span className={styles.guideStepNum}>3</span>
-                <div>
-                  <h4 className={styles.guideCardTitle}>Skybridge Halte Jatinegara (JNG)</h4>
-                  <span className={styles.guideBadgeSecondary}>Gerbang Jakarta Timur</span>
-                </div>
-              </div>
-              <p className={styles.guideCardText}>
-                Dari peron KRL Jatinegara, naik ke concourse lantai atas lalu ikuti penunjuk arah menuju
-                <strong> JPO Halte Stasiun Jatinegara / Flyover</strong>. Terkoneksi langsung ke Koridor
-                11 (ke Kampung Melayu) dan Koridor 4 (ke Pulo Gadung / Galunggung Dukuh Atas).
-              </p>
-              <div className={styles.guideCardTags}>
-                <span>KRL Jatinegara ⇄ Koridor 4 & 11</span>
-                <span>Koneksi Koridor Sudirman</span>
-                <span>Operasional: 24 Jam</span>
-              </div>
-            </div>
-
-            <div className={styles.guideCard}>
-              <div className={styles.guideCardHead}>
-                <span className={styles.guideStepNum}>4</span>
-                <div>
-                  <h4 className={styles.guideCardTitle}>Terminal Terpadu Bekasi Timur (BKST)</h4>
-                  <span className={styles.guideBadgeSecondary}>Bekasi Timur</span>
-                </div>
-              </div>
-              <p className={styles.guideCardText}>
-                Hanya 120 meter dari Stasiun Bekasi Timur, tersedia Halte Transjakarta untuk rute B21
-                (menuju Grogol via Tol Timur) dan B22 (menuju Juanda / Pasar Senen), memudahkan komuter
-                yang ingin perjalanan langsung tanpa transit kereta di Manggarai.
-              </p>
-              <div className={styles.guideCardTags}>
-                <span>Stasiun Bekasi Timur ⇄ Terminal</span>
-                <span>Rute B21 & B22</span>
-                <span>Tarif: Rp 3.500</span>
-              </div>
-            </div>
+            {["Cari halte terdekat melalui menu Sekitar. Jarak radius bukan jarak berjalan kaki.","Periksa kode rute, arah bus dan halte naik pada kanal resmi operator.","Konfirmasi lokasi pintu keluar stasiun dan petunjuk perpindahan kepada petugas.","Periksa tarif sesuai layanan dan jam perjalanan sebelum membayar."].map((guide,i)=>(
+              <div key={i} className={styles.guideCard}><div className={styles.guideCardHead}><span className={styles.guideStepNum}>{i+1}</span><h4 className={styles.guideCardTitle}>Langkah {i+1}</h4></div><p className={styles.guideCardText}>{guide}</p></div>
+            ))}
+            <p>Data direktori tidak memastikan koneksi langsung, durasi berjalan atau layanan saat ini. <a href="https://transjakarta.co.id/" target="_blank" rel="noreferrer">Konfirmasi dengan Transjakarta</a>.</p>
           </div>
         </div>
       )}
@@ -602,7 +525,7 @@ function RouteCard({
       onClick={() => onSelect(route)}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onSelect(route)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(route); } }}
     >
       <div className={styles.cardHeader}>
         <div className={styles.badgeWrapper}>
@@ -623,7 +546,7 @@ function RouteCard({
             </span>
           )}
         </div>
-        <span className={styles.fareBadge}>{formattedFare}</span>
+        <span className={styles.fareBadge} title="Tarif referensi direktori, bukan tarif terkonfirmasi">{route.route_id.toUpperCase()==="SH2"?"Cek tarif operator":formattedFare+" (acuan)"}</span>
       </div>
 
       <h4 className={styles.routeName}>{route.name}</h4>
@@ -634,11 +557,11 @@ function RouteCard({
       {/* Info Operasional */}
       <div className={styles.cardFooter}>
         <div className={styles.metaCol}>
-          <span className={styles.metaLabel}>Jam Operasi</span>
+          <span className={styles.metaLabel}>Jam operasi acuan</span>
           <span className={`${styles.metaVal} mono`}>{route.operational_hours}</span>
         </div>
         <div className={styles.metaCol} style={{ textAlign: "right" }}>
-          <span className={styles.metaLabel}>Interval Bus</span>
+          <span className={styles.metaLabel}>Interval acuan</span>
           <span className={`${styles.metaVal} mono`}>±{route.headway_min} menit</span>
         </div>
       </div>

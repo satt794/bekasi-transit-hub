@@ -162,9 +162,9 @@ export interface TransjakartaRoute {
 export interface StationBusIntegration {
   station_id: string;
   station_name: string;
-  nearest_bus_stop: string;
-  distance_m: number;
-  walking_time_min: number;
+  nearest_bus_stop: string | null;
+  distance_m: number | null;
+  walking_time_min: number | null;
   transfer_guide: string;
   routes: TransjakartaRoute[];
 }

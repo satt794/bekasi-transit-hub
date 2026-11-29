@@ -1,7 +1,8 @@
 "use client";
 const source="https://kci.id/informasi-publik/berita/hingga-pukul-10-00-wib-kai-commuter-layani-296-ribu-lebih-pengguna-dengan-mengoperasikan-397-perjalanan-commuterline";
+const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 export function CrowdGuide({now}:{now:number|null}){
- const parts=now===null?[]:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+ const parts=now===null?[]:formatter.formatToParts(now);
  const val=(k:string)=>parts.find(p=>p.type===k)?.value;
  const minute=Number(val("hour"))*60+Number(val("minute"));
  const weekday=!!val("weekday")&&!["Sat","Sun"].includes(val("weekday")!);

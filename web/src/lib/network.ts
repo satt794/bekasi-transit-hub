@@ -20,8 +20,8 @@ export function networkStations(api:Station[]):Station[]{
 export type Leg={line:string;from:string;to:string;stops:string[];toward:string};
 // Search only contiguous segments within a service pattern; no invented times.
 // Prefer fewer transfers, then fewer stops. A transfer is a new boarding.
-export function suggestRoute(from:string,to:string):Leg[]|null{
- if(from===to||!stationNames[from]||!stationNames[to])return null;
+export function suggestRoute(from:string,to:string,preference:"transfers"|"stops"="transfers"):Leg[]|null{
+ if(from===to||!Object.prototype.hasOwnProperty.call(stationNames,from)||!Object.prototype.hasOwnProperty.call(stationNames,to))return null;
  type State={at:string;legs:Leg[];cost:number};
  const queue:State[]=[{at:from,legs:[],cost:0}];const best=new Map<string,number>([[from,0]]);
  while(queue.length){
@@ -31,7 +31,7 @@ export function suggestRoute(from:string,to:string):Leg[]|null{
   for(const p of patterns){
    const i=p.ids.indexOf(current.at);if(i<0)continue;
    for(let j=0;j<p.ids.length;j++){
-    if(j===i)continue;const dest=p.ids[j];const cost=current.cost+1000+Math.abs(j-i);
+    if(j===i)continue;const dest=p.ids[j];const distance=Math.abs(j-i);const cost=current.cost+(preference==="stops"?1000*distance+1:1000+distance);
     if(cost>=(best.get(dest)??Infinity))continue;
     const stops=p.ids.slice(Math.min(i,j),Math.max(i,j)+1);if(j<i)stops.reverse();
     best.set(dest,cost);queue.push({at:dest,cost,legs:[...current.legs,{line:p.line,from:current.at,to:dest,stops,toward:p.ids[j>i?p.ids.length-1:0]}]});
