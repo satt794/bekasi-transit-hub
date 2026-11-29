@@ -51,15 +51,16 @@ export function useApi<T>(path: string | null, refreshMs = 0): ApiResult<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const run = async () => {
+      clearTimeout(timer);
       controller.current?.abort();
       const ac = new AbortController();
       controller.current = ac;
       setInflight(true);
       try {
         const data = await getJSON<T>(path, ac.signal);
-        if (!cancelled) setState({ key: path, data, error: null, updatedAt: Date.now() });
+        if (!cancelled && controller.current === ac && !ac.signal.aborted) setState({ key: path, data, error: null, updatedAt: Date.now() });
       } catch (err) {
-        if ((err as Error).name === "AbortError" || cancelled) return;
+        if ((err as Error).name === "AbortError" || cancelled || controller.current !== ac || ac.signal.aborted) return;
         setState((prev) => ({
           key: path,
           // Simpan data lama hanya kalau masih untuk path yang sama.
@@ -68,8 +69,11 @@ export function useApi<T>(path: string | null, refreshMs = 0): ApiResult<T> {
           updatedAt: prev.key === path ? prev.updatedAt : null,
         }));
       } finally {
-        if (!cancelled) setInflight(false);
-        schedule();
+        if (!cancelled && controller.current === ac && !ac.signal.aborted) {
+          controller.current = null;
+          setInflight(false);
+          schedule();
+        }
       }
     };
 
@@ -99,7 +103,7 @@ export function useApi<T>(path: string | null, refreshMs = 0): ApiResult<T> {
     data: current ? state.data : null,
     error: current ? state.error : null,
     loading: !!path && (!current || (state.data === null && state.error === null)),
-    refreshing: inflight,
+    refreshing: !!path && inflight,
     updatedAt: current ? state.updatedAt : null,
     reload,
   };
