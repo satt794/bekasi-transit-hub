@@ -35,5 +35,7 @@ test("collect published first and last Ratangga by station and direction",async(
  console.log("MRT source errors",errors);
  expect(errors,"All 13 official station pages must be verified").toEqual([]);
  expect(stations).toHaveLength(13);
- writeFileSync(process.env.MRT_SNAPSHOT_PATH||"/tmp/mrt-schedule.json",JSON.stringify({retrieved_at:new Date().toISOString(),scope:"published first and last trains only; confirm directions and special service with operator",stations},null,2));
+ const snapshot={retrieved_at:new Date().toISOString(),scope:"published first and last trains only; confirm directions and special service with operator",stations};
+ writeFileSync(process.env.MRT_SNAPSHOT_PATH||"/tmp/mrt-schedule.json",JSON.stringify(snapshot,null,2));
+ console.log("Validated MRT snapshot",JSON.stringify(snapshot));
 });
