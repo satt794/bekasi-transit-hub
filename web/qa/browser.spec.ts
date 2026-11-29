@@ -414,3 +414,30 @@ test("operator schedule pages disclose data limitations and link safely to offic
  await page.getByRole("button",{name:"Cari stasiun sekitar",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Transportasi di sekitar",exact:true})).toBeVisible();
 });
+
+test("direct bus planner searches stops, displays ordered route points and handles unavailable data",async({page})=>{
+ const a={id:"QA_A",name:"Halte Asal Uji",lat:-6.2,lon:106.8},b={id:"QA_B",name:"Halte Tujuan Uji",lat:-6.3,lon:106.9};
+ let fail=false;
+ await page.route("**/api/gtfs/stops?*",route=>{
+  const q=new URL(route.request().url()).searchParams.get("q")??"";
+  return route.fulfill({json:{stops:q.includes("Asal")?[a]:[b]}});
+ });
+ await page.route("**/api/gtfs/direct?*",route=>fail?route.fulfill({status:503,json:{detail:"Dataset unavailable"}}):route.fulfill({json:{scope:"static topology",routes:[{route:"QA",name:"Bus Uji",headsign:b.name,points:[a,b]}]}}));
+ await page.goto(base);
+ await page.getByRole("button",{name:"Transjakarta (TJ)",exact:true}).click();
+ const bus=page.getByRole("region",{name:"Cari perjalanan bus langsung"});
+ await bus.getByLabel("Halte bus asal").fill("Asal");
+ await bus.getByRole("button",{name:"Halte Asal Uji (QA_A)",exact:true}).click();
+ await bus.getByLabel("Halte bus tujuan").fill("Tujuan");
+ await bus.getByRole("button",{name:"Halte Tujuan Uji (QA_B)",exact:true}).click();
+ await bus.getByRole("button",{name:"Cari bus langsung",exact:true}).click();
+ await expect(bus.getByRole("heading",{name:"Bus Uji",exact:true})).toBeVisible();
+ await expect(bus.getByRole("listitem")).toHaveCount(2);
+ await expect(bus.getByRole("listitem").first()).toContainText(a.name);
+ await expect(bus.getByRole("listitem").last()).toContainText(b.name);
+ await expect(bus.getByRole("link",{name:"Lokasi halte"}).first()).toHaveAttribute("href",/mlat=-6.2&mlon=106.8/);
+ fail=true;
+ await bus.getByRole("button",{name:"Cari bus langsung",exact:true}).click();
+ await expect(bus.getByText(/Rute belum dapat dimuat/)).toBeVisible();
+ await expect(bus.getByRole("heading",{name:"Bus Uji",exact:true})).toHaveCount(0);
+});
