@@ -29,7 +29,7 @@ export function TransjakartaModal({ route, onClose }: Props) {
   }).format(route.fare);
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true">
+    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-label={"Detail rute bus "+route.route_id}>
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.header}>
@@ -64,22 +64,22 @@ export function TransjakartaModal({ route, onClose }: Props) {
         {/* Stats Strip */}
         <div className={styles.statsStrip}>
           <div className={styles.statCol}>
-            <span className={styles.statLabel}>Tarif Perjalanan</span>
-            <span className={`${styles.statVal} mono`}>{formattedFare}</span>
+            <span className={styles.statLabel}>Tarif acuan direktori</span>
+            <span className={`${styles.statVal} mono`}>{route.route_id.toUpperCase()==="SH2"?"Cek operator":formattedFare}</span>
           </div>
           <div className={styles.statDivider} />
           <div className={styles.statCol}>
-            <span className={styles.statLabel}>Jam Operasional</span>
+            <span className={styles.statLabel}>Jam operasi acuan</span>
             <span className={`${styles.statVal} mono`}>{route.operational_hours}</span>
           </div>
           <div className={styles.statDivider} />
           <div className={styles.statCol}>
-            <span className={styles.statLabel}>Interval Bus (Headway)</span>
+            <span className={styles.statLabel}>Interval acuan</span>
             <span className={`${styles.statVal} mono`}>±{route.headway_min} menit</span>
           </div>
           <div className={styles.statDivider} />
           <div className={styles.statCol}>
-            <span className={styles.statLabel}>Total Pemberhentian</span>
+            <span className={styles.statLabel}>Titik referensi</span>
             <span className={`${styles.statVal} mono`}>{route.stops.length} titik</span>
           </div>
         </div>
@@ -89,7 +89,7 @@ export function TransjakartaModal({ route, onClose }: Props) {
           {/* Deskripsi */}
           <div className={styles.descBox}>
             <span className={styles.descIcon}>📌</span>
-            <p className={styles.descText}>{route.description}</p>
+            <p className={styles.descText}>{route.description} — informasi direktori, bukan konfirmasi jadwal, arah, urutan halte atau tarif saat ini. Periksa kanal resmi operator sebelum berangkat.</p>
           </div>
 
           {/* Stasiun KRL Interchange */}
@@ -112,7 +112,7 @@ export function TransjakartaModal({ route, onClose }: Props) {
           {/* Timeline Pemberhentian */}
           <div className={styles.stopsSection}>
             <h3 className={styles.stopsHeading}>
-              Daftar Pemberhentian & Halte Utama ({route.stops.length})
+              Daftar halte referensi ({route.stops.length})
             </h3>
             <div className={styles.timeline}>
               {route.stops.map((stop, idx) => {
@@ -135,10 +135,10 @@ export function TransjakartaModal({ route, onClose }: Props) {
                       <span className={`${styles.stopName} ${isStation ? styles.stationHighlight : ""}`}>
                         {stop}
                       </span>
-                      {isFirst && <span className={styles.originTag}>Titik Awal</span>}
-                      {isLast && <span className={styles.destTag}>Tujuan Akhir</span>}
+                      {isFirst && <span className={styles.originTag}>Awal daftar</span>}
+                      {isLast && <span className={styles.destTag}>Akhir daftar</span>}
                       {isStation && !isFirst && !isLast && (
-                        <span className={styles.krlLinkTag}>Transit KRL</span>
+                        <span className={styles.krlLinkTag}>Nama stasiun</span>
                       )}
                     </div>
                   </div>
@@ -151,8 +151,7 @@ export function TransjakartaModal({ route, onClose }: Props) {
         {/* Footer */}
         <div className={styles.footer}>
           <span className={styles.footerHint}>
-            💡 Pembayaran menggunakan Kartu Uang Elektronik (e-money, Flazz, TapCash, Brizzi) atau QRIS
-            JakLingko
+            Konfirmasi metode pembayaran sesuai layanan. Tarif khusus dan integrasi dapat berbeda.
           </span>
           <button type="button" className={styles.actionBtn} onClick={onClose}>
             Selesai
