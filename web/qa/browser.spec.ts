@@ -349,3 +349,23 @@ test("bus directory distinguishes outage from empty results and supports retry",
  await expect(section.getByRole("alert")).toHaveCount(0);
  expect(attempts).toBeGreaterThanOrEqual(2);
 });
+
+test("journey map exposes distinct station searches without claiming geographic geometry",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("BKS");
+ await planner.locator("select").nth(1).selectOption("MRT:Bundaran HI");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ const diagram=page.getByRole("region",{name:"Diagram jaringan perjalanan"});
+ const links=diagram.locator('a[href^="https://www.openstreetmap.org/search?"]');
+ await expect(links.first()).toBeVisible();
+ const entries=await links.evaluateAll(nodes=>nodes.map(n=>({href:n.getAttribute("href")!,target:n.getAttribute("target"),rel:n.getAttribute("rel")})));
+ expect(entries.length).toBeGreaterThanOrEqual(3);
+ expect(new Set(entries.map(e=>e.href)).size).toBe(entries.length);
+ const queries=entries.map(e=>new URL(e.href).searchParams.get("query")??"");
+ expect(queries[0]).toContain("Bekasi");
+ expect(queries.at(-1)).toContain("Bundaran HI");
+ expect(queries.some(q=>q.includes("Dukuh Atas"))).toBeTruthy();
+ for(const e of entries){expect(e.target).toBe("_blank");expect(e.rel).toContain("noopener");expect(e.rel).toContain("noreferrer");}
+ await expect(diagram.getByText(/bukan koordinat atau jalur rel terverifikasi/)).toBeVisible();
+});
