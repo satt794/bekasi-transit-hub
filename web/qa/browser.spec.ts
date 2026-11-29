@@ -369,3 +369,29 @@ test("journey map exposes distinct station searches without claiming geographic 
  for(const e of entries){expect(e.target).toBe("_blank");expect(e.rel).toContain("noopener");expect(e.rel).toContain("noreferrer");}
  await expect(diagram.getByText(/bukan koordinat atau jalur rel terverifikasi/)).toBeVisible();
 });
+
+test("connected schedule rejects invalid dates and short transfers and warns on stale data",async({page})=>{
+ const {suggestRoute}=await import("../src/lib/network");
+ const legs=suggestRoute("BKS","BOO")!;
+ expect(legs.length).toBe(2);
+ const now=Date.now();
+ const at=(minutes:number)=>new Date(now+minutes*60000).toISOString();
+ const trip=(id:string,depart:string,arrive:string)=>({train_id:id,line:"Fixture",destination_name:"Tujuan uji",color:"#333333",departs_at:depart,arrives_at:arrive,duration_min:20});
+ await page.route("**/api/trips?*",async route=>{
+  const q=new URL(route.request().url()).searchParams;
+  const index=legs.findIndex(l=>l.from===q.get("from")&&l.to===q.get("to"));
+  const trips=index===0?[trip("QA_INVALID","invalid",at(5)),trip("QA_REVERSED",at(10),at(5)),trip("QA_FIRST",at(10),at(30))]:index===1?[trip("QA_SHORT",at(35),at(45)),trip("QA_VALID",at(45),at(65))]:[];
+  await route.fulfill({json:{origin:{id:q.get("from"),name:"Asal"},destination:{id:q.get("to"),name:"Tujuan"},generated_at:at(0),source:{provider:"QA fixture",stale:index===1},trips}});
+ });
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("BKS");
+ await planner.locator("select").nth(1).selectOption("BOO");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ const journey=page.getByTestId("connected-journey");
+ await expect(journey.getByText(/KA QA_FIRST/)).toBeVisible();
+ await expect(journey.getByText(/KA QA_VALID/)).toBeVisible();
+ await expect(journey.getByText(/QA_INVALID|QA_REVERSED|QA_SHORT/)).toHaveCount(0);
+ await expect(journey.getByText("Waktu tunggu: 15 menit")).toBeVisible();
+ await expect(journey.getByRole("status")).toContainText("mungkin kedaluwarsa");
+});
