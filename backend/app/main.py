@@ -229,7 +229,7 @@ from functools import lru_cache
 from pathlib import Path as FilePath
 import json
 import os
-from gtfs_topology import direct_candidates, station_points
+from gtfs_topology import direct_candidates, station_points, transfer_candidates
 
 @lru_cache(maxsize=1)
 def _gtfs_snapshot():
@@ -266,3 +266,24 @@ def gtfs_direct(
          "headsign": item["headsign"], "points": station_points(feed, item["stops"])}
         for item in candidates
     ]}
+
+
+@app.get("/api/gtfs/transfer", tags=["transjakarta"])
+def gtfs_transfer(
+    origin: Annotated[str, Query(min_length=1, max_length=150)],
+    destination: Annotated[str, Query(min_length=1, max_length=150)],
+):
+    feed = _gtfs_snapshot()
+    if origin not in feed["stops"] or destination not in feed["stops"] or origin == destination:
+        raise HTTPException(status_code=422, detail="Pilih dua halte berbeda yang terdaftar.")
+    routes = []
+    for item in transfer_candidates(feed, origin, destination):
+        routes.append({
+            "transfer": station_points(feed, [item["transfer"]])[0],
+            "legs": [
+                {"route": leg["route"], "name": feed["routes"][leg["route"]]["name"],
+                 "headsign": leg["headsign"], "points": station_points(feed, leg["stops"])}
+                for leg in item["legs"]
+            ],
+        })
+    return {"scope": "Topologi statis, maksimal satu transit pada ID halte yang sama; bukan jaminan koneksi atau layanan aktif.", "routes": routes}
