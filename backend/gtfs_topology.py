@@ -73,6 +73,43 @@ def direct_candidates(feed, origin, destination):
                     break
     return sorted(result, key=lambda r: len(r["stops"]))
 
+def transfer_candidates(feed, origin, destination):
+    """Find up to one transfer at the exact same GTFS stop ID."""
+    if origin == destination or origin not in feed["stops"] or destination not in feed["stops"]:
+        return []
+    first, second = defaultdict(list), defaultdict(list)
+    for p in feed["patterns"]:
+        calls = p["calls"]
+        for i, call in enumerate(calls):
+            if call["id"] == origin and call["board"]:
+                for j in range(i + 1, len(calls)):
+                    end = calls[j]
+                    if end["alight"] and end["id"] not in (origin, destination):
+                        first[end["id"]].append({"route": p["route"], "headsign": p["headsign"], "stops": [c["id"] for c in calls[i:j+1]]})
+            if call["id"] == destination and call["alight"]:
+                for j in range(i):
+                    start = calls[j]
+                    if start["board"] and start["id"] not in (origin, destination):
+                        second[start["id"]].append({"route": p["route"], "headsign": p["headsign"], "stops": [c["id"] for c in calls[j:i+1]]})
+    results = []
+    for stop in first.keys() & second.keys():
+        left = sorted(first[stop], key=lambda x: len(x["stops"]))[:5]
+        right = sorted(second[stop], key=lambda x: len(x["stops"]))[:5]
+        for a in left:
+            for b in right:
+                if a["route"] == b["route"]:
+                    continue
+                if set(a["stops"][:-1]) & set(b["stops"][1:]):
+                    continue
+                results.append({"transfer": stop, "legs": [a, b]})
+    results.sort(key=lambda r: (sum(len(l["stops"]) for l in r["legs"]), r["transfer"], tuple(l["route"] for l in r["legs"])))
+    unique = {}
+    for r in results:
+        key = (r["transfer"], tuple((l["route"], tuple(l["stops"])) for l in r["legs"]))
+        unique.setdefault(key, r)
+    return list(unique.values())[:10]
+
+
 def station_points(feed, ids):
     return [{"id": i, **feed["stops"][i]} for i in ids if i in feed["stops"]]
 
