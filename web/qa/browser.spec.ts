@@ -499,3 +499,22 @@ test("MRT normal interval guide follows Jakarta time and manually selected day",
  await page.clock.fastForward(15000);
  await expect(guide.getByRole("status")).toContainText("Di luar jam operasional normal");
 });
+
+
+test("MRT first-last station board validates snapshot and switches station",async({page})=>{
+ const stations=Array.from({length:13},(_,i)=>({name:"Stasiun Uji "+(i+1),source:"https://jakartamrt.co.id/layanan-pelanggan/stasiun/stasiun-uji-"+i,directions:[{toward:"Bundaran HI",first:i===0?"05:00":"05:10",last:"23:20"},{toward:"Lebak Bulus",first:"05:30",last:"23:40"}]}));
+ let available=false;
+ await page.route("**/mrt-schedule.json",route=>available?route.fulfill({json:{retrieved_at:"2026-11-29T01:00:00Z",stations}}):route.fulfill({status:503,body:"Unavailable"}));
+ await page.goto(base);
+ await page.getByRole("button",{name:"MRT Jakarta",exact:true}).click();
+ const board=page.getByRole("region",{name:"Jadwal Ratangga per stasiun"});
+ await expect(board.getByText("Snapshot jadwal MRT belum tersedia.")).toBeVisible();
+ available=true;
+ await board.getByRole("button",{name:"Coba lagi"}).click();
+ await expect(board.getByText("Ratangga pertama: 05:00 WIB",{exact:true})).toBeVisible();
+ await expect(board.getByRole("heading",{name:"Menuju Bundaran HI",exact:true})).toBeVisible();
+ await board.getByLabel("Stasiun MRT").selectOption("1");
+ await expect(board.getByText("Ratangga pertama: 05:10 WIB",{exact:true})).toBeVisible();
+ await expect(board.getByText("Ratangga pertama: 05:00 WIB",{exact:true})).toHaveCount(0);
+ await expect(board.getByRole("link",{name:"Sumber resmi stasiun"})).toHaveAttribute("href",stations[1].source);
+});
