@@ -46,6 +46,9 @@ test("real operator GTFS: search two stops and display a directional bus itinera
  await bus.getByRole("button",{name:"Cari bus langsung",exact:true}).click();
  const route=bus.locator("article").first();
  await expect(route.getByRole("heading")).toHaveText(expected[0].name);
+ await expect(route.getByRole("img",{name:"Peta posisi geografis halte"})).toBeVisible();
+ await expect(route.locator("svg polyline")).toHaveCount(1);
+ await expect(route.locator("figcaption")).toContainText("bukan lintasan jalan");
  await expect(route.getByRole("listitem").first()).toContainText(a.name);
  await expect(route.getByRole("listitem").last()).toContainText(b.name);
  await expect(route.getByRole("link",{name:"Lokasi halte"}).first()).toHaveAttribute("href",/openstreetmap\.org/);
