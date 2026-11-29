@@ -284,3 +284,12 @@ def gtfs_transfer(
             ],
         })
     return {"scope": "Topologi statis, maksimal satu transit pada ID halte yang sama; bukan jaminan koneksi atau layanan aktif.", "routes": routes}
+
+
+@app.get("/api/lrt/schedule", tags=["lrt"])
+def lrt_schedule():
+    from lrt_schedule import get_schedule
+    try:
+        return get_schedule()
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Jadwal resmi LRT belum dapat dimuat.") from exc
