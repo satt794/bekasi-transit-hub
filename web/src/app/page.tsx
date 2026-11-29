@@ -10,7 +10,7 @@ const FareGuide=dynamic(()=>import("@/components/FareGuide").then(m=>m.FareGuide
 import { JourneyShortcuts, rememberJourney } from "@/components/JourneyShortcuts";
 import { networkStations, suggestRoute, stationNames, networkSources } from "@/lib/network";
 const ConnectedJourney=dynamic(()=>import("@/components/ConnectedJourney").then(m=>m.ConnectedJourney),{loading:()=> <p role="status">Memuat fitur…</p>});
-import { NearbyTransit } from "@/components/NearbyTransit";
+const NearbyTransit=dynamic(()=>import("@/components/NearbyTransit").then(m=>m.NearbyTransit),{loading:()=> <p role="status">Memuat transportasi sekitar…</p>});
 import { ThemeToggle } from "@/components/ThemeToggle";
 const DepartureBoard=dynamic(()=>import("@/components/DepartureBoard").then(m=>m.DepartureBoard),{loading:()=> <p role="status">Memuat fitur…</p>});
 const StationSummary=dynamic(()=>import("@/components/StationSummary").then(m=>m.StationSummary),{loading:()=> <p role="status">Memuat fitur…</p>});
@@ -77,17 +77,19 @@ export default function DashboardPage(){
  const normalize=(v:string)=>v.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g,"");
  const matchStation=(s:{id:string;name:string},filter:string,selected:string)=>s.id===selected||normalize(s.name+" "+s.id).includes(normalize(filter.replace(/^stasiun\s+/i,"")));
  const plannerStations=useMemo(()=>[...all,...Object.entries(multiStations).filter(([id])=>id.startsWith("MRT:")||id.startsWith("LRT:")).map(([id,name])=>({id,name}))],[all]);
- const originMatches=plannerStations.filter(s=>matchStation(s,originFilter,""));
- const destinationMatches=plannerStations.filter(s=>matchStation(s,destinationFilter,""));
+ const originMatches=useMemo(()=>originFilter.trim()?plannerStations.filter(s=>matchStation(s,originFilter,"")):plannerStations,[plannerStations,originFilter]);
+ const destinationMatches=useMemo(()=>destinationFilter.trim()?plannerStations.filter(s=>matchStation(s,destinationFilter,"")):plannerStations,[plannerStations,destinationFilter]);
+ const originOptions=useMemo(()=>origin&&!originMatches.some(s=>s.id===origin)?plannerStations.filter(s=>s.id===origin).concat(originMatches):originMatches,[plannerStations,originMatches,origin]);
+ const destinationOptions=useMemo(()=>destination&&!destinationMatches.some(s=>s.id===destination)?plannerStations.filter(s=>s.id===destination).concat(destinationMatches):destinationMatches,[plannerStations,destinationMatches,destination]);
  const planner=<form className="tk-card tk-planner" onSubmit={e=>{e.preventDefault();search();}}>
  <h2><Icon name="route"/> Rencanakan perjalanan</h2><p className="tk-muted">Cari stasiun KRL, MRT atau LRT dalam satu pencarian. Pilihan bus tersedia sebagai informasi tambahan, belum sebagai rute otomatis.</p><button type="button" className="tk-locate-link" onClick={()=>go("Sekitar")}><Icon name="map"/> Cari stasiun dari lokasi saya</button>
  <input disabled={!hydrated} aria-label="Cari stasiun asal" placeholder="Berangkat dari? (nama stasiun)" value={originFilter} onChange={e=>{setOriginFilter(e.target.value);setOrigin("");}} style={{width:"100%",padding:10,border:"1px solid var(--border, #cbd5e1)",borderRadius:10,background:"transparent",color:"inherit"}}/>
  {originFilter.trim()&&<div className="tk-station-suggestions" aria-label="Saran stasiun asal">{originMatches.length?originMatches.slice(0,5).map(s=><button type="button" key={s.id} onClick={()=>{setOrigin(s.id);setOriginFilter("");}}>{s.name} <small>{s.id}</small></button>):<p className="tk-muted" role="status">Stasiun tidak ditemukan. Coba nama yang lebih pendek.</p>}</div>}
- <label className="tk-field"><span className="tk-origin"><Icon name="dot"/></span><span>Berangkat dari<select required disabled={!hydrated} value={origin} onChange={e=>{setOrigin(e.target.value);setOriginFilter("");}}><option value="">Pilih stasiun awal</option>{plannerStations.filter(s=>matchStation(s,originFilter,origin)).map(s=><option value={s.id} key={s.id}>{s.name} ({s.id})</option>)}</select></span></label>
+ <label className="tk-field"><span className="tk-origin"><Icon name="dot"/></span><span>Berangkat dari<select required disabled={!hydrated} value={origin} onChange={e=>{setOrigin(e.target.value);setOriginFilter("");}}><option value="">Pilih stasiun awal</option>{originOptions.map(s=><option value={s.id} key={s.id}>{s.name} ({s.id})</option>)}</select></span></label>
  <button type="button" className="tk-swap" disabled={!hydrated} aria-label="Tukar asal dan tujuan" onClick={()=>{setSelection(prev=>({origin:prev.destination,destination:prev.origin}));setOriginFilter("");setDestinationFilter("");}}><Icon name="swap"/></button>
  <input disabled={!hydrated} aria-label="Cari stasiun tujuan" placeholder="Mau ke mana? (nama stasiun)" value={destinationFilter} onChange={e=>{setDestinationFilter(e.target.value);setDestination("");}} style={{width:"100%",padding:10,border:"1px solid var(--border, #cbd5e1)",borderRadius:10,background:"transparent",color:"inherit"}}/>
  {destinationFilter.trim()&&<div className="tk-station-suggestions" aria-label="Saran stasiun tujuan">{destinationMatches.length?destinationMatches.slice(0,5).map(s=><button type="button" key={s.id} onClick={()=>{setDestination(s.id);setDestinationFilter("");}}>{s.name} <small>{s.id}</small></button>):<p className="tk-muted" role="status">Stasiun tidak ditemukan. Coba nama yang lebih pendek.</p>}</div>}
- <label className="tk-field"><span className="tk-dest"><Icon name="map"/></span><span>Tujuan perjalanan<select required disabled={!hydrated} value={destination} onChange={e=>{setDestination(e.target.value);setDestinationFilter("");}}><option value="">Pilih stasiun tujuan</option>{plannerStations.filter(s=>matchStation(s,destinationFilter,destination)).map(s=><option value={s.id} key={s.id}>{s.name} ({s.id})</option>)}</select></span></label>
+ <label className="tk-field"><span className="tk-dest"><Icon name="map"/></span><span>Tujuan perjalanan<select required disabled={!hydrated} value={destination} onChange={e=>{setDestination(e.target.value);setDestinationFilter("");}}><option value="">Pilih stasiun tujuan</option>{destinationOptions.map(s=><option value={s.id} key={s.id}>{s.name} ({s.id})</option>)}</select></span></label>
  {stations.error&&<p className="tk-muted">API stasiun belum tersedia. Menampilkan direktori jaringan lokal; jadwal mungkin tidak tersedia.</p>}
  <button className="tk-primary" disabled={!hydrated} type="submit"><Icon name="search"/> Cari perjalanan</button>
  {notice&&<p role="status">{notice}</p>}
