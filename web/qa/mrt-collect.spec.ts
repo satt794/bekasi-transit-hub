@@ -22,6 +22,9 @@ test("collect published first and last Ratangga by station and direction",async(
  const errors:string[]=[];
  const discovered=new Set<string>();
  const pending=new Set<Promise<void>>();
+ page.on("pageerror",error=>{
+  if(/\/stasiun-bundaran-hi-bank-jakarta$/.test(new URL(page.url()).pathname))console.log("Bundaran canonical rendering error",error.name,error.message.slice(0,250));
+ });
  // Observe only public data already fetched by the operator's own website.
  // No schedule values are trusted from navigation data: they only identify
  // candidate public station pages that must pass the original validation.
@@ -31,6 +34,32 @@ test("collect published first and last Ratangga by station and direction",async(
   const work=(async()=>{
    try{
     const data=await response.json();
+    // Diagnose the canonical page only. Log field names and explicitly
+    // labelled public station/schedule values, not raw response bodies.
+    if(/\/stasiun-bundaran-hi-bank-jakarta$/.test(new URL(page.url()).pathname)&&u.pathname.endsWith("/datum")){
+     const matches:Record<string,unknown>[]=[];
+     let scanned=0;
+     const inspect=(v:unknown,depth=0)=>{
+      if(++scanned>20000||depth>15||!v||typeof v!=="object")return;
+      if(Array.isArray(v)){for(const item of v)inspect(item,depth+1);return;}
+      const record=v as Record<string,unknown>;
+      const keys=Object.keys(record);
+      const named=keys.some(k=>/^(name|title|slug|station_name|stationName|nama|nama_stasiun)$/i.test(k)&&typeof record[k]==="string"&&/bundaran/i.test(record[k] as string));
+      const schedule=keys.filter(k=>/ratangga|first.?train|last.?train|schedule|timetable|departure|jadwal|waktu|(^|_)(awal|akhir)(_|$)/i.test(k));
+      if((named||schedule.length)&&matches.length<20){
+       const summary:Record<string,unknown>={keys:keys.slice(0,40),stationMatch:named};
+       for(const k of schedule){
+        const item=record[k];
+        if(typeof item==="string"&&item.length<=80&&/\b\d{2}:\d{2}\b/.test(item))summary[k]=item;
+        else if(item&&typeof item==="object")summary[k]=Array.isArray(item)?{arrayLength:item.length}:{keys:Object.keys(item).slice(0,40)};
+       }
+       matches.push(summary);
+      }
+      for(const item of Object.values(record))inspect(item,depth+1);
+     };
+     inspect(data);
+     console.log("Bundaran canonical public datum shape",JSON.stringify({topKeys:data&&typeof data==="object"?Object.keys(data).slice(0,40):[],matches}));
+    }
     let visited=0;
     const visit=(value:unknown,depth=0)=>{
      if(++visited>50000||depth>20)return;
@@ -83,7 +112,7 @@ test("collect published first and last Ratangga by station and direction",async(
    const response=await page.goto(url,{waitUntil:"domcontentloaded",timeout:20000});
    if(!response?.ok()||new URL(page.url()).origin!==official||![prefix,"/id/stasiun/stasiun-"].some(p=>new URL(page.url()).pathname.startsWith(p)))throw Error("Unexpected source response");
    const heading=page.getByRole("heading",{name:"Jadwal Ratangga",exact:true});
-   await expect(heading).toBeVisible({timeout:12000});
+   await expect(heading).toBeVisible({timeout:slug==="bundaran-hi"&&candidate===prefix+"bundaran-hi-bank-jakarta"?30000:12000});
    const name=(await page.locator("h1").first().innerText()).trim();
    const normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
    if(!normalized(name).includes(normalized(slug))&&!(slug==="bundaran-hi"&&normalized(name).includes("bundaranhotelindonesia")))throw Error("Station identity mismatch: "+name);
@@ -106,6 +135,7 @@ test("collect published first and last Ratangga by station and direction",async(
   if(!verified)errors.push(slug+": "+attempts.join(" || "));
  }
  console.log("Verified MRT stations",stations.map(s=>s.name));
+ await Promise.allSettled([...pending]);
  console.log("MRT source errors",errors);
  expect(errors,"All 13 official station pages must be verified").toEqual([]);
  expect(stations).toHaveLength(13);
