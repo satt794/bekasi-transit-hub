@@ -484,22 +484,6 @@ test("LRT station timetable switches day and station and retries unavailable ups
 });
 
 
-test("MRT normal service guide respects Jakarta clock and manual holiday override",async({page})=>{
- await page.clock.install({time:new Date("2026-11-30T00:30:00Z")});
- await page.goto(base);
- await page.getByRole("button",{name:"MRT Jakarta",exact:true}).click();
- const guide=page.getByRole("region",{name:"Panduan interval MRT"});
- await expect(guide.getByRole("status")).toContainText("5 menit");
- await guide.getByLabel("Jenis hari MRT").selectOption("holiday");
- await expect(guide.getByRole("status")).toContainText("10 menit");
- await expect(guide.getByText(/bukan countdown, jadwal per stasiun/)).toBeVisible();
- await guide.getByLabel("Jenis hari MRT").selectOption("workday");
- await expect(guide.getByRole("status")).toContainText("5 menit");
- await page.clock.setFixedTime(new Date("2026-11-29T20:00:00Z"));
- await page.clock.runFor(15000);
- await expect(guide.getByRole("status")).toContainText("Di luar jam operasional normal");
-});
-
 test("MRT normal interval guide follows Jakarta time and manually selected day",async({page})=>{
  await page.clock.install({time:new Date("2026-11-30T01:00:00Z")});
  await page.goto(base);
