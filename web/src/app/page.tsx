@@ -63,7 +63,7 @@ export default function DashboardPage(){
  const [bus,setBus]=useState<TransjakartaRoute|null>(null);
  const [step,setStep]=useState(0);
  const [notice,setNotice]=useState("");
- useEffect(()=>{const p=new URLSearchParams(window.location.search);const from=p.get("from")||"",to=p.get("to")||"";if(Object.prototype.hasOwnProperty.call(stationNames,from)&&Object.prototype.hasOwnProperty.call(stationNames,to)&&from!==to){setSelection({origin:from,destination:to});setQuery({from,to});setTab("Rute");}},[]);
+ useEffect(()=>{const p=new URLSearchParams(window.location.search);const from=p.get("from")||"",to=p.get("to")||"";if(Object.prototype.hasOwnProperty.call(multiStations,from)&&Object.prototype.hasOwnProperty.call(multiStations,to)&&from!==to){setSelection({origin:from,destination:to});const cross=[from,to].some(id=>id.startsWith("MRT:")||id.startsWith("LRT:"));if(cross){setMultiSeed({from,to});setTab("Antarmoda");}else{setQuery({from,to});setTab("Rute");}}},[]);
  const now=useNow(tab==="KRL"||tab==="Rute"?1000:60000);
  const stations=useApi<StationsResponse>(endpoints.stations());
  const all=useMemo(()=>networkStations(stations.data?.all??BEKASI_STATIONS),[stations.data]);
@@ -72,8 +72,8 @@ export default function DashboardPage(){
  const suggested=useMemo(()=>query?suggestRoute(query.from,query.to):null,[query]);
  const station=schedule.data?.station||all.find(s=>s.id===stationId)||BEKASI_STATIONS[1];
  function go(t:Tab){setTab(t);setNotice("");window.scrollTo({top:0,behavior:"instant"});}
- function openJourney(from:string,to:string){if(!from||!to||from===to)return;setSelection({origin:from,destination:to});setOriginFilter("");setDestinationFilter("");setQuery({from,to});const url=new URL(window.location.href);url.searchParams.set("from",from);url.searchParams.set("to",to);window.history.replaceState(null,"",url);rememberJourney({from,to});go("Rute");}
- function search(){if(!origin||!destination||origin===destination){setNotice("Pilih dua stasiun yang berbeda.");return;}if([origin,destination].some(id=>id.startsWith("MRT:")||id.startsWith("LRT:"))){setMultiSeed({from:origin,to:destination});setQuery(null);go("Antarmoda");return;}openJourney(origin,destination);}
+ function openJourney(from:string,to:string){if(!from||!to||from===to||!Object.prototype.hasOwnProperty.call(multiStations,from)||!Object.prototype.hasOwnProperty.call(multiStations,to))return;setSelection({origin:from,destination:to});setOriginFilter("");setDestinationFilter("");const cross=[from,to].some(id=>id.startsWith("MRT:")||id.startsWith("LRT:"));setQuery(cross?null:{from,to});if(cross)setMultiSeed({from,to});const url=new URL(window.location.href);url.searchParams.set("from",from);url.searchParams.set("to",to);window.history.replaceState(null,"",url);rememberJourney({from,to});go(cross?"Antarmoda":"Rute");}
+ function search(){if(!origin||!destination||origin===destination){setNotice("Pilih dua stasiun yang berbeda.");return;}openJourney(origin,destination);}
  const normalize=(v:string)=>v.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g,"");
  const matchStation=(s:{id:string;name:string},filter:string,selected:string)=>s.id===selected||normalize(s.name+" "+s.id).includes(normalize(filter.replace(/^stasiun\s+/i,"")));
  const plannerStations=useMemo(()=>[...all,...Object.entries(multiStations).filter(([id])=>id.startsWith("MRT:")||id.startsWith("LRT:")).map(([id,name])=>({id,name}))],[all]);
