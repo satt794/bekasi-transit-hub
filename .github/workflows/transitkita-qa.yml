@@ -65,6 +65,17 @@ jobs:
           assert all(r["points"][0]["id"] == origin and r["points"][-1]["id"] == destination for r in routes)
           print("Real GTFS API smoke test passed")
           PY
+      - name: Verify production snapshot provisioning
+        working-directory: backend
+        run: |
+          python prepare_gtfs.py
+          python - <<'PY'
+          from app.main import _gtfs_snapshot
+          feed = _gtfs_snapshot()
+          assert len(feed["source_sha256"]) == 64
+          assert feed["stops"] and feed["routes"] and feed["patterns"]
+          print("Default production snapshot loaded successfully")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: validated-transjakarta-topology
