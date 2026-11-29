@@ -208,13 +208,10 @@ async def station_transjakarta(
         integration = StationBusIntegration(
             station_id=station.id,
             station_name=station.name,
-            nearest_bus_stop=f"Pemberhentian Angkutan Feeder Stasiun {station.name}",
-            distance_m=100,
-            walking_time_min=2,
-            transfer_guide=(
-                "Pintu keluar stasiun terhubung dengan akses angkutan pengumpan "
-                "dan ojek daring menuju koridor utama."
-            ),
+            nearest_bus_stop=None,
+            distance_m=None,
+            walking_time_min=None,
+            transfer_guide="Belum ada data integrasi halte terverifikasi untuk stasiun ini.",
             routes=[],
         )
     return StationTransitHubResponse(
