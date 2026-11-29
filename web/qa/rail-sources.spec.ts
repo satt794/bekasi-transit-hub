@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 
 const sources=[
- {mode:"MRT",url:"https://jakartamrt.co.id/id/jadwal-keberangkatan-mrt"},
+ {mode:"MRT",url:"https://jakartamrt.co.id/layanan-pelanggan/stasiun/stasiun-lebak-bulus"},
  {mode:"LRT",url:"https://lrtjabodebek.kai.id/jadwal-keberangkatan"}
 ];
 
@@ -20,7 +20,7 @@ for(const source of sources){
   try {
    await page.waitForFunction(()=>document.querySelectorAll("select,table,[role=combobox]").length>0,{},{timeout:30000});
   } catch(error) {
-   console.log("Official source diagnostic",source.mode,JSON.stringify({url:page.url(),title:await page.title(),headings:await page.locator("h1,h2,h3").allTextContents(),network:[...network].slice(0,80)}));
+   console.log("Official source diagnostic",source.mode,JSON.stringify({url:page.url(),title:await page.title(),headings:await page.locator("h1,h2,h3,h4,h5").allTextContents(),visibleText:(await page.locator("body").innerText()).slice(0,1800),network:[...network].slice(0,80)}));
    throw error;
   }
   console.log("Official source network",source.mode,JSON.stringify([...network].slice(0,80)));
