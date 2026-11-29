@@ -28,7 +28,7 @@ export function multiRoute(from:string,to:string,preference:RoutePreference="tra
   if(s.cost!==best.get(s.at))continue;if(s.at===to)return s.legs;
   if(railNodes.includes(s.at))for(const target of railNodes){
    if(target===s.at)continue;const key=s.at+":"+target;
-   if(!krlCache.has(key))krlCache.set(key,(suggestRoute(s.at,target)||[]).map(l=>({...l,mode:"KRL" as const})));
+   if(!krlCache.has(key))krlCache.set(key,(suggestRoute(s.at,target,preference)||[]).map(l=>({...l,mode:"KRL" as const})));
    add(s,krlCache.get(key)!);
   }
   for(const p of patterns){
