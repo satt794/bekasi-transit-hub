@@ -42,6 +42,21 @@ for(const source of sources){
     headings:[...document.querySelectorAll("h1,h2,h3,h4,h5")].slice(0,140).map(h=>({text:clean(h.textContent),container:h.parentElement?.id}))
    };
   });
+  if(source.mode==="MRT"){
+   const scheduleHeading=page.getByRole("heading",{name:"Jadwal Ratangga",exact:true});
+   await expect(scheduleHeading).toBeVisible({timeout:20000});
+   const section=await scheduleHeading.evaluate(h=>{
+    let node=h.parentElement;
+    for(let i=0;i<4&&node;i++,node=node.parentElement){
+     const text=node.innerText.trim();
+     if(text.length>h.textContent!.trim().length+30){
+      return {text:text.slice(0,2500),controls:[...node.querySelectorAll("button,select,[role=combobox],a")].slice(0,30).map(el=>({tag:el.tagName,text:(el.textContent||"").trim().slice(0,100),href:el.tagName==="A"?el.getAttribute("href"):null}))};
+     }
+    }
+    return null;
+   });
+   console.log("Official MRT schedule section",JSON.stringify(section));
+  }
   console.log("Official source structure",source.mode,JSON.stringify(structure));
   expect(structure.controls.length+structure.tables.length).toBeGreaterThan(0);
  });
