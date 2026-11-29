@@ -441,3 +441,26 @@ test("direct bus planner searches stops, displays ordered route points and handl
  await expect(bus.getByText(/Rute belum dapat dimuat/)).toBeVisible();
  await expect(bus.getByRole("heading",{name:"Bus Uji",exact:true})).toHaveCount(0);
 });
+
+test("bus transfer alternative displays both directional legs and clears stale results",async({page})=>{
+ const a={id:"QA_A",name:"Halte Asal Uji",lat:-6.2,lon:106.8},b={id:"QA_B",name:"Halte Transit Uji",lat:-6.25,lon:106.85},c={id:"QA_C",name:"Halte Tujuan Uji",lat:-6.3,lon:106.9};
+ await page.route("**/api/gtfs/stops?*",route=>route.fulfill({json:{stops:new URL(route.request().url()).searchParams.get("q")?.includes("Asal")?[a]:[c]}}));
+ await page.route("**/api/gtfs/direct?*",route=>route.fulfill({json:{routes:[]}}));
+ await page.route("**/api/gtfs/transfer?*",route=>route.fulfill({json:{routes:[{transfer:b,legs:[{route:"QA1",name:"Bus Pertama",headsign:b.name,points:[a,b]},{route:"QA2",name:"Bus Kedua",headsign:c.name,points:[b,c]}]}]}}));
+ await page.goto(base);
+ await page.getByRole("button",{name:"Transjakarta (TJ)",exact:true}).click();
+ const bus=page.getByRole("region",{name:"Cari perjalanan bus langsung"});
+ await bus.getByLabel("Halte bus asal").fill("Asal");
+ await bus.getByRole("button",{name:"Halte Asal Uji (QA_A)",exact:true}).click();
+ await bus.getByLabel("Halte bus tujuan").fill("Tujuan");
+ await bus.getByRole("button",{name:"Halte Tujuan Uji (QA_C)",exact:true}).click();
+ await bus.getByRole("button",{name:"Cari bus langsung",exact:true}).click();
+ await expect(bus.getByText("Belum ditemukan bus langsung dalam dataset.")).toBeVisible();
+ await bus.getByRole("button",{name:"Cari alternatif satu transit"}).click();
+ await expect(bus.getByRole("heading",{name:"Transit di Halte Transit Uji",exact:true})).toBeVisible();
+ await expect(bus.getByRole("heading",{name:"1. Bus Pertama",exact:true})).toBeVisible();
+ await expect(bus.getByRole("heading",{name:"2. Bus Kedua",exact:true})).toBeVisible();
+ await expect(bus.getByRole("link",{name:"Lokasi halte"})).toHaveCount(4);
+ await bus.getByLabel("Halte bus tujuan").fill("Baru");
+ await expect(bus.getByRole("heading",{name:"Transit di Halte Transit Uji",exact:true})).toHaveCount(0);
+});
