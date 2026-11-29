@@ -328,3 +328,24 @@ test("route engine: continuity, known stations, transfer links and preference ob
  expect(multiRoute("__proto__","BKS")).toBeNull();
  expect(suggestRoute("BKS","not-a-station")).toBeNull();
 });
+
+test("bus directory distinguishes outage from empty results and supports retry",async({page})=>{
+ let attempts=0;
+ await page.route("**/api/transjakarta/routes",async route=>{
+  attempts++;
+  if(attempts===1)await route.fulfill({status:503,json:{error:"Unavailable"}});
+  else await route.fulfill({json:{generated_at:"2026-11-29T00:00:00Z",routes:[],total_routes:0}});
+ });
+ await page.route("**/api/stations/*/transjakarta",route=>route.fulfill({status:503,json:{error:"Unavailable"}}));
+ await page.goto(base);
+ await page.getByRole("button",{name:"Transjakarta (TJ)",exact:true}).click();
+ const section=page.getByRole("region",{name:"Transjakarta & Jaringan Bus Se-Jabodetabek"});
+ await expect(section.getByRole("alert")).toContainText("Data koneksi bus belum dapat dimuat");
+ await section.getByRole("tab",{name:/Jaringan Se-Jabodetabek/}).click();
+ await expect(section.getByRole("alert")).toContainText("Direktori bus belum dapat dimuat");
+ await expect(section.getByText("Tidak ada rute yang cocok",{exact:true})).toHaveCount(0);
+ await section.getByRole("button",{name:"Coba lagi",exact:true}).click();
+ await expect(section.getByText("Tidak ada rute yang cocok",{exact:true})).toBeVisible();
+ await expect(section.getByRole("alert")).toHaveCount(0);
+ expect(attempts).toBeGreaterThanOrEqual(2);
+});
