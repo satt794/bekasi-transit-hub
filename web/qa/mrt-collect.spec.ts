@@ -20,6 +20,38 @@ test("collect published first and last Ratangga by station and direction",async(
  test.setTimeout(600000);
  const stations:{name:string;source:string;directions:{toward:string;first:string;last:string}[]}[]=[];
  const errors:string[]=[];
+ const discovered=new Set<string>();
+ const pending=new Set<Promise<void>>();
+ // Observe only public data already fetched by the operator's own website.
+ // No schedule values are trusted from navigation data: they only identify
+ // candidate public station pages that must pass the original validation.
+ page.on("response",response=>{
+  const u=new URL(response.url());
+  if(!response.ok()||u.protocol!=="https:"||!["jakartamrt.co.id","beweb-dev.jakartamrt.co.id"].includes(u.hostname)||!["/middleware/api/navigations","/middleware/api/datum"].includes(u.pathname))return;
+  const work=(async()=>{
+   try{
+    const data=await response.json();
+    let visited=0;
+    const visit=(value:unknown,depth=0)=>{
+     if(++visited>50000||depth>20)return;
+     if(typeof value==="string"){
+      if(!/bundaran/i.test(value)||value.length>500)return;
+      const s=value.trim();
+      if(/^(?:stasiun-)?bundaran[-a-z0-9]+$/i.test(s)){
+       discovered.add(prefix+s.replace(/^stasiun-/i,""));return;
+      }
+      try{
+       const candidate=new URL(s,official);
+       if(candidate.origin===official&&[prefix,"/id/stasiun/stasiun-"].some(p=>candidate.pathname.startsWith(p))&&/bundaran/i.test(candidate.pathname))discovered.add(candidate.pathname);
+      }catch{}
+     }else if(Array.isArray(value)){for(const item of value)visit(item,depth+1);}
+     else if(value&&typeof value==="object"){for(const item of Object.values(value))visit(item,depth+1);}
+    };
+    visit(data);
+   }catch{}
+  })();
+  pending.add(work);void work.finally(()=>pending.delete(work));
+ });
  for(const slug of stationSlugs){
   const attempts:string[]=[];
   let verified=false;
@@ -40,6 +72,9 @@ test("collect published first and last Ratangga by station and direction",async(
      console.log("Bundaran HI directory candidates",indexPath,[...new Set(officialPaths)]);
     }catch(e){console.log("Station directory discovery unavailable",indexPath,String(e).slice(0,250));}
    }
+   await Promise.allSettled([...pending]);
+   console.log("Bundaran HI public navigation candidates",[...discovered]);
+   candidates.unshift(...[...discovered].slice(0,15));
    candidates.push("/id/stasiun/stasiun-bundaran-hi-bank-dki","/id/stasiun/stasiun-bundaran-hi-bank-jakarta",prefix+"bundaran-hotel-indonesia");
   }
   for(const candidate of [...new Set(candidates)]){
