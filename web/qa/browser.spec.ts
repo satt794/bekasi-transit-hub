@@ -260,3 +260,25 @@ test("cross-mode history survives reload and favorites reopen correct route",asy
  await page.getByRole("button",{name:"Bekasi → MRT · Bundaran HI",exact:true}).first().click();
  await expect(page.getByRole("heading",{name:"KRL · Bekasi → MRT · Bundaran HI",exact:true})).toBeVisible();
 });
+
+test("KRL fare calculator respects distance boundaries and invalid inputs",async({page})=>{
+ await page.goto(base);
+ await page.getByRole("button",{name:/Tarif perjalanan/}).click();
+ const distance=page.getByLabel("Jarak perjalanan di jalur rel (km)");
+ for(const [km,fare] of [["25","3.000"],["25.1","4.000"],["35","4.000"],["35.1","5.000"],["0",""],["301",""]]){
+  await distance.fill(km);
+  if(fare)await expect(page.getByText(new RegExp("Rp\\s*"+fare.replace(".","\\.")+" / perjalanan"))).toBeVisible();
+  else await expect(page.getByText("Masukkan jarak rel untuk menghitung",{exact:true})).toBeVisible();
+ }
+});
+test("MRT conflicting fare is withheld until manual confirmation",async({page})=>{
+ await page.goto(base);
+ const planner=page.locator("form.tk-planner");
+ await planner.locator("select").nth(0).selectOption("MRT:Istora");
+ await planner.locator("select").nth(1).selectOption("MRT:Bendungan Hilir");
+ await planner.getByRole("button",{name:"Cari perjalanan",exact:true}).click();
+ await expect(page.getByText("Subtotal tarif yang diketahui (belum lengkap)")).toBeVisible();
+ await expect(page.getByRole("button",{name:"Cek kecukupan saldo"})).toHaveCount(0);
+ await page.getByLabel("Masukkan estimasi tarif (Rp)").fill("4000");
+ await expect(page.getByRole("button",{name:"Cek kecukupan saldo"})).toBeVisible();
+});
