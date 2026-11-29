@@ -22,6 +22,6 @@ export function MrtServiceGuide(){
  {now&&<p role="status">{minute<300?"Di luar jam operasional normal.":"Interval normal berdasarkan waktu WIB: "+(peak?"5":"10")+" menit."}</p>}
  <p>Hari kerja: 5 menit pada 07.00–09.00 dan 17.00–19.00 WIB; 10 menit di luar jam sibuk. Akhir pekan: 10 menit.</p>
  <p className="tk-muted">Ini panduan interval terbit, bukan countdown, jadwal per stasiun, atau status layanan aktual. Perubahan operasi khusus dapat berlaku.</p>
- <a href="https://jakartamrt.co.id/id/info-terkini/perubahan-jadwal-operasional-mrt-jakarta-6-mei-2023" target="_blank" rel="noopener noreferrer">Sumber pola operasi resmi MRT Jakarta</a>
+ <a href="https://jakartamrt.co.id/id/siaran-pers/kebijakan-jadwal-operasional-mrt-jakarta-saat-malam-tahun-baru-2026-dan-tarif-rp100" target="_blank" rel="noopener noreferrer">Sumber pola operasi normal MRT Jakarta (pengumuman akhir 2025)</a>
  </section>;
 }
