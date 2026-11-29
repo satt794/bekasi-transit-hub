@@ -124,3 +124,22 @@ jobs:
       - name: Real-data browser integration
         working-directory: web
         run: npx playwright test qa/gtfs-real.spec.ts --workers=1
+
+  rail-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false @playwright/test
+      - run: npx playwright install --with-deps chromium
+      - name: Inspect official rail timetable structures
+        run: npx playwright test qa/rail-sources.spec.ts --workers=1
