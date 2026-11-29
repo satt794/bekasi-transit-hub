@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt pytest
-      - run: python -m pytest -q
+      - run: python -m pytest -q tests test_gtfs_topology.py
   gtfs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,6 +35,36 @@ jobs:
           sha256sum /tmp/transitkita-gtfs/source.zip
       - name: Validate real GTFS topology
         run: python backend/gtfs_topology.py /tmp/transitkita-gtfs/source.zip /tmp/transitkita-gtfs/topology.json
+      - name: Install API dependencies for real snapshot smoke test
+        run: python -m pip install -r backend/requirements.txt
+      - name: Verify real GTFS through HTTP endpoints
+        working-directory: backend
+        env:
+          TRANSITKITA_GTFS_PATH: /tmp/transitkita-gtfs/topology.json
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app, _gtfs_snapshot
+          feed = _gtfs_snapshot()
+          client = TestClient(app)
+          for pattern in feed["patterns"]:
+              calls = pattern["calls"]
+              pairs = [(a["id"], b["id"]) for i, a in enumerate(calls) if a["board"] for b in calls[i+1:] if b["alight"] and a["id"] != b["id"]]
+              if pairs:
+                  origin, destination = pairs[0]
+                  break
+          else:
+              raise AssertionError("No boardable route")
+          name = feed["stops"][origin]["name"]
+          response = client.get("/api/gtfs/stops", params={"q": name[:100]})
+          assert response.status_code == 200 and response.json()["stops"]
+          response = client.get("/api/gtfs/direct", params={"origin": origin, "destination": destination})
+          assert response.status_code == 200
+          routes = response.json()["routes"]
+          assert routes
+          assert all(r["points"][0]["id"] == origin and r["points"][-1]["id"] == destination for r in routes)
+          print("Real GTFS API smoke test passed")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: validated-transjakarta-topology
