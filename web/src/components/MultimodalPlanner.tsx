@@ -1,9 +1,9 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { lrtFare } from "@/lib/lrtFare";
 import { mrtFare } from "@/lib/mrtFare";
 import { BusAlternatives } from "@/components/BusAlternatives";
-import { multiStations, multiRoute, multiSources } from "@/lib/multimodal";
+import { multiStations, compareRoutes, multiSources, type RoutePreference } from "@/lib/multimodal";
 const colors={"KRL":"#2563eb","MRT":"#7c3aed","LRT":"#ea580c","Jalan kaki":"#64748b"};
 const stations=Object.entries(multiStations).sort((a,b)=>a[1].localeCompare(b[1],"id"));
 export function MultimodalPlanner({onBudget,initialRoute}:{onBudget?:(amount:number)=>void;initialRoute?:{from:string;to:string}}={}){
@@ -16,7 +16,9 @@ export function MultimodalPlanner({onBudget,initialRoute}:{onBudget?:(amount:num
  const [hydrated,setHydrated]=useState(false);
  const [guideStep,setGuideStep]=useState<number|null>(null);
  useEffect(()=>setHydrated(true),[]);
- const legs=result?multiRoute(result.from,result.to):null;
+ const [preference,setPreference]=useState<RoutePreference>("transfers");
+ const choices=useMemo(()=>result?compareRoutes(result.from,result.to):[],[result]);
+ const legs=(choices.find(c=>c.preference===preference)??choices[0])?.legs??null;
  const blocks: {mode:string;from:string;to:string}[]=[];
  for(const l of legs??[]){const last=blocks[blocks.length-1];if(last&&last.mode===l.mode&&last.to===l.from&&l.mode!=="Jalan kaki")last.to=l.to;else blocks.push({mode:l.mode,from:l.from,to:l.to});}
  const fares=blocks.filter(l=>l.mode!=="Jalan kaki").map(l=>({ ...l, price:l.mode==="MRT"?mrtFare(l.from,l.to):l.mode==="LRT"?lrtFare(l.from,l.to):null}));
@@ -28,7 +30,7 @@ export function MultimodalPlanner({onBudget,initialRoute}:{onBudget?:(amount:num
  const matches=(name:string,q:string)=>normalize(name).includes(normalize(q.replace(/^stasiun\s+/i,"")));
  const field=(label:string,q:string,setQ:(v:string)=>void,value:string,setValue:(v:string)=>void)=><label style={{display:"block",margin:"12px 0"}}>{label}<input disabled={!hydrated} aria-label={"Cari "+label} placeholder="Ketik nama atau moda stasiun" value={q} onChange={e=>setQ(e.target.value)} style={{display:"block",width:"100%",padding:10,border:"1px solid #94a3b8",borderRadius:8,background:"transparent",color:"inherit",margin:"6px 0"}}/><select disabled={!hydrated} aria-label={label} required value={value} onChange={e=>setValue(e.target.value)} style={{width:"100%"}}><option value="">Pilih stasiun</option>{stations.filter(([id,n])=>id===value||matches(n,q)).map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>;
  return <section className="tk-card"><h2>Rute antarmoda</h2><p className="tk-muted">Gabungkan KRL, MRT Jakarta dan LRT Jabodebek. Rute berdasarkan jaringan, bukan jadwal atau waktu tempuh terkonfirmasi. Bus belum masuk algoritma ini.</p>
- <form onSubmit={e=>{e.preventDefault();if(!from||!to||from===to){setError("Pilih dua stasiun berbeda.");return;}setError("");setManualFares({});setGuideStep(null);setResult({from,to});}}>
+ <form onSubmit={e=>{e.preventDefault();if(!from||!to||from===to){setError("Pilih dua stasiun berbeda.");return;}setError("");setManualFares({});setGuideStep(null);setPreference("transfers");setResult({from,to});}}>
  {field("Stasiun asal",q1,setQ1,from,setFrom)}
  <button type="button" disabled={!hydrated} onClick={()=>{setFrom(to);setTo(from);setQ1("");setQ2("");}}>Tukar asal dan tujuan</button>
  {field("Stasiun tujuan",q2,setQ2,to,setTo)}
@@ -36,6 +38,7 @@ export function MultimodalPlanner({onBudget,initialRoute}:{onBudget?:(amount:num
  {error&&<p role="status">{error}</p>}
  {result&&<div aria-live="polite"><h3>{multiStations[result.from]} → {multiStations[result.to]}</h3>
  {!legs?<p>Rute belum tersedia dalam jaringan ini.</p>:<>
+ <section className="tk-place" aria-label="Perbandingan rute jaringan"><h3>Bandingkan pilihan perjalanan</h3><p className="tk-muted">Pilihan berdasarkan jaringan yang tersedia; bukan jaminan tercepat atau termurah. Jumlah pemberhentian bukan waktu tempuh.</p>{choices.length===1&&<p>Kedua strategi menghasilkan rute yang sama.</p>}{choices.map(c=><button key={c.preference} type="button" aria-pressed={(choices.find(x=>x.preference===preference)??choices[0])?.preference===c.preference} onClick={()=>{setPreference(c.preference);setManualFares({});setGuideStep(null);}} className="tk-place" style={{display:"block",width:"100%",textAlign:"left"}}><strong>{c.preference==="transfers"?"Prioritas sedikit naik kendaraan":"Prioritas sedikit pemberhentian"}</strong><p>{c.boardings} segmen kereta · {c.stops} pemberhentian · {c.walks} perpindahan jalan kaki</p></button>)}</section>
  <p>{legs.filter(l=>l.mode!=="Jalan kaki").length} segmen kereta · {legs.filter(l=>l.mode==="Jalan kaki").length} perpindahan jalan kaki</p>
  <section className="tk-card" aria-label="Panduan perjalanan interaktif">
  {guideStep===null?<button className="tk-primary" type="button" onClick={()=>setGuideStep(0)}>Mulai panduan perjalanan</button>:guideStep>=legs.length?<><h3>Tiba di stasiun tujuan</h3><p>Anda telah menandai semua langkah selesai. Pastikan lokasi Anda sesuai dengan tujuan perjalanan.</p><button type="button" onClick={()=>setGuideStep(null)}>Tutup panduan</button></>:<><p className="tk-muted">Langkah {guideStep+1} dari {legs.length} · Panduan manual</p><progress value={guideStep+1} max={legs.length}/><h3>{legs[guideStep].mode==="Jalan kaki"?"Pindah ke "+multiStations[legs[guideStep].to]:"Naik "+legs[guideStep].mode+" dari "+multiStations[legs[guideStep].from]}</h3><p>{legs[guideStep].mode==="Jalan kaki"?"Ikuti petunjuk integrasi di lokasi.":("Lin "+legs[guideStep].line+(legs[guideStep].toward?" · arah "+multiStations[legs[guideStep].toward]:"")+". Turun di "+multiStations[legs[guideStep].to]+".")}</p><p className="tk-muted">Tidak melacak posisi kereta atau kemajuan otomatis. Periksa papan petunjuk dan konfirmasi sebelum melanjutkan.</p><button type="button" className="tk-primary" onClick={()=>setGuideStep(n=>(n??0)+1)}>Langkah selesai</button><button type="button" disabled={guideStep===0} onClick={()=>setGuideStep(n=>Math.max(0,(n??0)-1))}>Langkah sebelumnya</button><button type="button" onClick={()=>setGuideStep(null)}>Akhiri panduan</button></>}
