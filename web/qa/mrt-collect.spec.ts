@@ -25,8 +25,24 @@ test("collect published first and last Ratangga by station and direction",async(
   let verified=false;
   const candidates=[...(aliases[slug]??[]),slug].map(s=>prefix+s);
   // The operator has also published station pages under /id/stasiun.
-  if(slug==="bundaran-hi")candidates.push("/id/stasiun/stasiun-bundaran-hi-bank-dki","/id/stasiun/stasiun-bundaran-hi-bank-jakarta",prefix+"bundaran-hotel-indonesia");
-  for(const candidate of candidates){
+  if(slug==="bundaran-hi"){
+   // Discover current canonical links from the operator, not search-engine
+   // cache or a guessed timetable on the staging domain.
+   for(const indexPath of ["/layanan-pelanggan/stasiun","/"]){
+    try{
+     const response=await page.goto(official+indexPath,{waitUntil:"domcontentloaded",timeout:20000});
+     if(!response?.ok()||new URL(page.url()).origin!==official)continue;
+     const links=page.locator('a[href*="bundaran" i]');
+     await links.first().waitFor({state:"attached",timeout:8000}).catch(()=>{});
+     const found=await links.evaluateAll(els=>els.map(el=>(el as HTMLAnchorElement).href));
+     const officialPaths=found.map(h=>new URL(h)).filter(u=>u.origin===official&&[prefix,"/id/stasiun/stasiun-"].some(p=>u.pathname.startsWith(p))&&/bundaran/i.test(u.pathname)).map(u=>u.pathname);
+     candidates.unshift(...officialPaths);
+     console.log("Bundaran HI directory candidates",indexPath,[...new Set(officialPaths)]);
+    }catch(e){console.log("Station directory discovery unavailable",indexPath,String(e).slice(0,250));}
+   }
+   candidates.push("/id/stasiun/stasiun-bundaran-hi-bank-dki","/id/stasiun/stasiun-bundaran-hi-bank-jakarta",prefix+"bundaran-hotel-indonesia");
+  }
+  for(const candidate of [...new Set(candidates)]){
    const url=official+candidate;
    try{
    const response=await page.goto(url,{waitUntil:"domcontentloaded",timeout:20000});
@@ -35,7 +51,7 @@ test("collect published first and last Ratangga by station and direction",async(
    await expect(heading).toBeVisible({timeout:12000});
    const name=(await page.locator("h1").first().innerText()).trim();
    const normalized=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
-   if(!normalized(name).includes(normalized(slug)))throw Error("Station identity mismatch: "+name);
+   if(!normalized(name).includes(normalized(slug))&&!(slug==="bundaran-hi"&&normalized(name).includes("bundaranhotelindonesia")))throw Error("Station identity mismatch: "+name);
    const body=await heading.evaluate(h=>{
     let n=h.parentElement;
     for(let i=0;i<5&&n;i++,n=n.parentElement){
