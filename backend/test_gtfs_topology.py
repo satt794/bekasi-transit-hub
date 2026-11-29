@@ -77,3 +77,48 @@ def test_gtfs_api_missing_snapshot(tmp_path, monkeypatch):
         assert client.get("/api/gtfs/direct", params={"origin":"A","destination":"C"}).status_code == 503
     finally:
         _gtfs_snapshot.cache_clear()
+
+
+def test_transfer_candidates_and_api(tmp_path, monkeypatch):
+    import json
+    from fastapi.testclient import TestClient
+    from app.main import app, _gtfs_snapshot
+    from gtfs_topology import transfer_candidates
+    feed = {
+        "stops": {s: {"name": s, "lat": -6.2, "lon": 106.8} for s in ("A", "B", "C", "D")},
+        "routes": {"R1": {"name": "Bus 1"}, "R2": {"name": "Bus 2"}},
+        "patterns": [
+            {"route": "R1", "headsign": "B", "calls": [
+                {"id": "A", "board": True, "alight": False},
+                {"id": "B", "board": False, "alight": True}]},
+            {"route": "R2", "headsign": "D", "calls": [
+                {"id": "B", "board": True, "alight": False},
+                {"id": "C", "board": True, "alight": True},
+                {"id": "D", "board": False, "alight": True}]}
+        ],
+        "scope": "static topology only"
+    }
+    routes = transfer_candidates(feed, "A", "D")
+    assert len(routes) == 1
+    assert routes[0]["transfer"] == "B"
+    assert [l["stops"] for l in routes[0]["legs"]] == [["A", "B"], ["B", "C", "D"]]
+    assert transfer_candidates(feed, "D", "A") == []
+    assert transfer_candidates(feed, "A", "A") == []
+    assert transfer_candidates(feed, "A", "unknown") == []
+    snapshot = tmp_path / "topology.json"
+    snapshot.write_text(json.dumps(feed), encoding="utf-8")
+    monkeypatch.setenv("TRANSITKITA_GTFS_PATH", str(snapshot))
+    _gtfs_snapshot.cache_clear()
+    try:
+        client = TestClient(app)
+        res = client.get("/api/gtfs/transfer", params={"origin":"A","destination":"D"})
+        assert res.status_code == 200
+        route = res.json()["routes"][0]
+        assert route["transfer"]["id"] == "B"
+        assert route["legs"][0]["points"][-1]["id"] == route["legs"][1]["points"][0]["id"]
+        assert client.get("/api/gtfs/transfer", params={"origin":"D","destination":"A"}).json()["routes"] == []
+        assert client.get("/api/gtfs/transfer", params={"origin":"A","destination":"A"}).status_code == 422
+    finally:
+        _gtfs_snapshot.cache_clear()
+    feed["patterns"][1]["calls"][0]["board"] = False
+    assert transfer_candidates(feed, "A", "D") == []
