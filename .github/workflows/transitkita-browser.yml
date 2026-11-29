@@ -143,3 +143,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Inspect official rail timetable structures
         run: npx playwright test qa/rail-sources.spec.ts --workers=1
+      - name: Collect verified MRT station timetable snapshot
+        run: npx playwright test qa/mrt-collect.spec.ts --workers=1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mrt-station-schedule
+          path: /tmp/mrt-schedule.json
+          if-no-files-found: error
+          retention-days: 7
+
