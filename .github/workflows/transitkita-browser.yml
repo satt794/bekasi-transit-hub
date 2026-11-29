@@ -58,6 +58,7 @@ jobs:
           for run in 1 2 3; do
             CHROME_PATH="$(command -v google-chrome || command -v chromium)" npx --yes lighthouse@12.8.2 http://127.0.0.1:3000/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="/tmp/transitkita-audit/lighthouse-$run.json" --quiet
           done
+          node -e 'for(let i=1;i<=3;i++){const r=require("/tmp/transitkita-audit/lighthouse-"+i+".json");console.log("RUN",i,"environment",JSON.stringify(r.environment),"settings",JSON.stringify(r.configSettings));for(const k of ["metrics","long-tasks","bootup-time","mainthread-work-breakdown","lcp-breakdown-insight","render-blocking-insight","unused-javascript"]){const a=r.audits[k];if(a)console.log("RUN",i,k,JSON.stringify(a.details?.items?.slice(0,12)??a.displayValue??a.numericValue));}}'
           cp /tmp/transitkita-audit/lighthouse-1.json /tmp/transitkita-audit/lighthouse.json
           node -e 'const r=require("/tmp/transitkita-audit/lighthouse.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100));for(const k of ["first-contentful-paint","largest-contentful-paint","total-blocking-time","cumulative-layout-shift","speed-index","server-response-time","mainthread-work-breakdown","unused-javascript","render-blocking-resources"]){const a=r.audits[k];if(a)console.log(k,a.displayValue??a.numericValue??a.score);}'
       - name: Browser functional regression tests
