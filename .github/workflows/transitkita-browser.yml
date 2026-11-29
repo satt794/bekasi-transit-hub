@@ -42,7 +42,7 @@ jobs:
       - run: npm run build
       - run: npm install --no-save --package-lock=false @playwright/test
       - run: npx playwright install --with-deps chromium
-      - name: Test the checked-out build
+      - name: Start the checked-out build
         run: |
           npm run start > /tmp/transitkita-server.log 2>&1 &
           for i in $(seq 1 60); do
@@ -50,14 +50,21 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:3000/ > /dev/null
-          npx playwright test qa/browser.spec.ts --workers=1
           mkdir -p /tmp/transitkita-audit
+      - name: Install pinned Lighthouse before measurement
+        run: npm exec --yes --package=lighthouse@12.8.2 -- lighthouse --version
+      - name: Measure cold-browser Lighthouse before functional tests
+        run: |
           for run in 1 2 3; do
             CHROME_PATH="$(command -v google-chrome || command -v chromium)" npx --yes lighthouse@12.8.2 http://127.0.0.1:3000/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="/tmp/transitkita-audit/lighthouse-$run.json" --quiet
           done
           cp /tmp/transitkita-audit/lighthouse-1.json /tmp/transitkita-audit/lighthouse.json
           node -e 'const r=require("/tmp/transitkita-audit/lighthouse.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100));for(const k of ["first-contentful-paint","largest-contentful-paint","total-blocking-time","cumulative-layout-shift","speed-index","server-response-time","mainthread-work-breakdown","unused-javascript","render-blocking-resources"]){const a=r.audits[k];if(a)console.log(k,a.displayValue??a.numericValue??a.score);}'
+      - name: Browser functional regression tests
+        if: always()
+        run: npx playwright test qa/browser.spec.ts --workers=1
       - name: Enforce release Lighthouse thresholds
+        if: always()
         run: |
           node -e 'const runs=[1,2,3].map(i=>require("/tmp/transitkita-audit/lighthouse-"+i+".json"));let failed=false;for(const key of ["performance","accessibility","best-practices","seo"]){const scores=runs.map(r=>Math.round((r.categories[key]?.score??0)*100));const median=[...scores].sort((a,b)=>a-b)[1];console.log(key,"runs:",scores.join(", "),"median:",median,"required: 96");if(scores.some(v=>v<96))failed=true;}if(failed)process.exit(1);'
       - name: Upload release audit reports
