@@ -38,3 +38,42 @@ def test_invalid_references(tmp_path, rows):
 def test_invalid_coordinate(tmp_path):
     with pytest.raises(ValueError):
         compile_feed(fixture(tmp_path,stops="stop_id,stop_name,stop_lat,stop_lon\nA,Alpha,NaN,106.8\n"))
+
+
+def test_gtfs_api_with_snapshot(tmp_path, monkeypatch):
+    import json
+    from fastapi.testclient import TestClient
+    from app.main import app, _gtfs_snapshot
+    snapshot = tmp_path / "topology.json"
+    snapshot.write_text(json.dumps(compile_feed(fixture(tmp_path))), encoding="utf-8")
+    monkeypatch.setenv("TRANSITKITA_GTFS_PATH", str(snapshot))
+    _gtfs_snapshot.cache_clear()
+    try:
+        client = TestClient(app)
+        res = client.get("/api/gtfs/stops", params={"q":"ALP"})
+        assert res.status_code == 200
+        assert res.json()["stops"] == [{"id":"A","name":"Alpha","lat":-6.2,"lon":106.8}]
+        assert client.get("/api/gtfs/stops", params={"q":"a"}).status_code == 422
+        res = client.get("/api/gtfs/direct", params={"origin":"A","destination":"C"})
+        assert res.status_code == 200
+        route = res.json()["routes"][0]
+        assert route["name"] == "Test route"
+        assert route["headsign"] == "Gamma"
+        assert [p["id"] for p in route["points"]] == ["A","B","C"]
+        assert client.get("/api/gtfs/direct", params={"origin":"C","destination":"A"}).json()["routes"] == []
+        assert client.get("/api/gtfs/direct", params={"origin":"A","destination":"A"}).status_code == 422
+        assert client.get("/api/gtfs/direct", params={"origin":"A","destination":"unknown"}).status_code == 422
+    finally:
+        _gtfs_snapshot.cache_clear()
+
+def test_gtfs_api_missing_snapshot(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app, _gtfs_snapshot
+    monkeypatch.setenv("TRANSITKITA_GTFS_PATH", str(tmp_path / "missing.json"))
+    _gtfs_snapshot.cache_clear()
+    try:
+        client = TestClient(app)
+        assert client.get("/api/gtfs/stops", params={"q":"Alpha"}).status_code == 503
+        assert client.get("/api/gtfs/direct", params={"origin":"A","destination":"C"}).status_code == 503
+    finally:
+        _gtfs_snapshot.cache_clear()
