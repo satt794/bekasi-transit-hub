@@ -23,7 +23,8 @@ for(const source of sources){
      id:t.id,container:t.parentElement?.id,group:t.parentElement?.parentElement?.id,
      heading:clean(t.parentElement?.querySelector("h1,h2,h3,h4,h5")?.textContent),
      caption:clean(t.caption?.textContent),
-     rows:t.rows.length,firstRow:clean(t.rows[0]?.textContent)
+     rows:t.rows.length,firstRow:clean(t.rows[0]?.textContent),
+     sampleRows:[...t.rows].slice(0,4).map(row=>[...row.cells].map(c=>({text:clean(c.textContent),colSpan:c.colSpan,rowSpan:c.rowSpan})))
     })),
     headings:[...document.querySelectorAll("h1,h2,h3,h4,h5")].slice(0,140).map(h=>({text:clean(h.textContent),container:h.parentElement?.id}))
    };
