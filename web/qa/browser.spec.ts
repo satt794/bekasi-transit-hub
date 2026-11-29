@@ -503,7 +503,8 @@ test("MRT normal interval guide follows Jakarta time and manually selected day",
 
 
 test("MRT first-last station board validates snapshot and switches station",async({page})=>{
- const stations=Array.from({length:13},(_,i)=>({name:"Stasiun Uji "+(i+1),source:"https://jakartamrt.co.id/layanan-pelanggan/stasiun/stasiun-uji-"+i,directions:[{toward:"Bundaran HI",first:i===0?"05:00":"05:10",last:"23:20"},{toward:"Lebak Bulus",first:"05:30",last:"23:40"}]}));
+ const ids=["lebak-bulus","fatmawati","cipete-raya","haji-nawi","blok-a","blok-m","asean","senayan","istora","bendungan-hilir","setiabudi","dukuh-atas","bundaran-hi"];
+ const stations=ids.map((id,i)=>({id,name:"Stasiun "+id,source:"https://jakartamrt.co.id/layanan-pelanggan/stasiun/stasiun-"+(id==="bundaran-hi"?"bundaran-hi-bank-jakarta":id),status:id==="bundaran-hi"?"unavailable":"verified",directions:id==="bundaran-hi"?[]:[{toward:"Bundaran HI",first:i===0?"05:00":"05:10",last:"23:20"},{toward:"Lebak Bulus",first:"05:30",last:"23:40"}]}));
  let available=false;
  await page.route("**/mrt-schedule.json",route=>available?route.fulfill({json:{retrieved_at:"2026-11-29T01:00:00Z",stations}}):route.fulfill({status:503,body:"Unavailable"}));
  await page.goto(base);
@@ -518,4 +519,24 @@ test("MRT first-last station board validates snapshot and switches station",asyn
  await expect(board.getByText("Ratangga pertama: 05:10 WIB",{exact:true})).toBeVisible();
  await expect(board.getByText("Ratangga pertama: 05:00 WIB",{exact:true})).toHaveCount(0);
  await expect(board.getByRole("link",{name:"Sumber resmi stasiun"})).toHaveAttribute("href",stations[1].source);
+ await expect(board.getByText("12 dari 13 stasiun memiliki jadwal terverifikasi.")).toBeVisible();
+ await board.getByLabel("Stasiun MRT").selectOption("12");
+ await expect(board.getByText(/Jadwal Bundaran HI belum tersedia dari sumber resmi/)).toBeVisible();
+ await expect(board.getByText(/Ratangga pertama:/)).toHaveCount(0);
+ await expect(board.getByText(/Ratangga terakhir:/)).toHaveCount(0);
+ await expect(board.getByRole("link",{name:"Sumber resmi stasiun"})).toHaveAttribute("href",stations[12].source);
+ await board.getByLabel("Stasiun MRT").selectOption("0");
+ await expect(board.getByText("Ratangga pertama: 05:00 WIB",{exact:true})).toBeVisible();
+});
+
+test("MRT snapshot rejects unapproved missing station and fabricated fallback times",async()=>{
+ const {isMrtSnapshot,mrtStationIds,unavailableMrtSource}=await import("../src/lib/mrtSnapshot");
+ const baseSnapshot={retrieved_at:"2026-11-29T01:00:00Z",stations:mrtStationIds.map(id=>({id,name:id,source:id==="bundaran-hi"?unavailableMrtSource:"https://jakartamrt.co.id/layanan-pelanggan/stasiun/stasiun-"+id,status:id==="bundaran-hi"?"unavailable":"verified",directions:id==="bundaran-hi"?[]:[{toward:"Lebak Bulus",first:"05:00",last:"23:00"}]}))};
+ expect(isMrtSnapshot(baseSnapshot)).toBe(true);
+ const clone=()=>structuredClone(baseSnapshot);
+ const unapproved=clone();unapproved.stations[0].status="unavailable";unapproved.stations[0].directions=[];expect(isMrtSnapshot(unapproved)).toBe(false);
+ const fabricated=clone();fabricated.stations[12].directions=[{toward:"Lebak Bulus",first:"05:00",last:"23:00"}];expect(isMrtSnapshot(fabricated)).toBe(false);
+ const duplicate=clone();duplicate.stations[1]=duplicate.stations[0];expect(isMrtSnapshot(duplicate)).toBe(false);
+ const spoof=clone();spoof.stations[0].source="https://jakartamrt.co.id.evil.test/layanan-pelanggan/stasiun/stasiun-lebak-bulus";expect(isMrtSnapshot(spoof)).toBe(false);
+ const badTime=clone();badTime.stations[0].directions[0].first="25:00";expect(isMrtSnapshot(badTime)).toBe(false);
 });

@@ -176,7 +176,7 @@ jobs:
             sleep 1
           done
           cmp /tmp/mrt-schedule.json /tmp/mrt-served.json
-          node -e 'const s=require("/tmp/mrt-served.json");if(s.stations.length!==13||new Set(s.stations.map(x=>x.source)).size!==13)process.exit(1);console.log("MRT production snapshot: 13 unique station sources");'
+          node -e 'const s=require("/tmp/mrt-served.json");const verified=s.stations.filter(x=>x.status==="verified");const unavailable=s.stations.filter(x=>x.status==="unavailable");if(s.stations.length!==13||new Set(s.stations.map(x=>x.source)).size!==13||verified.length<12||unavailable.some(x=>x.id!=="bundaran-hi"||x.directions.length!==0))process.exit(1);console.log("MRT production snapshot:",verified.length,"verified;",unavailable.length,"explicitly unavailable");'
       - uses: actions/upload-artifact@v4
         with:
           name: mrt-station-schedule

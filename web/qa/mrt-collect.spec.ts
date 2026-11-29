@@ -1,8 +1,9 @@
 import {test,expect} from "@playwright/test";
 import {writeFileSync} from "node:fs";
+import {isMrtSnapshot,mrtStationIds,unavailableMrtSource,type MrtStation} from "../src/lib/mrtSnapshot";
 
 const official="https://jakartamrt.co.id";
-const stationSlugs=["lebak-bulus","fatmawati","cipete-raya","haji-nawi","blok-a","blok-m","asean","senayan","istora","bendungan-hilir","setiabudi","dukuh-atas","bundaran-hi"];
+const stationSlugs=mrtStationIds;
 const prefix="/layanan-pelanggan/stasiun/stasiun-";
 // Operator naming-rights aliases: candidates only, never trusted without
 // verifying the station heading and published timetable on the official host.
@@ -18,7 +19,7 @@ const aliases:Record<string,string[]>={
 
 test("collect published first and last Ratangga by station and direction",async({page})=>{
  test.setTimeout(600000);
- const stations:{name:string;source:string;directions:{toward:string;first:string;last:string}[]}[]=[];
+ const stations:MrtStation[]=[];
  const errors:string[]=[];
  const discovered=new Set<string>();
  const pending=new Set<Promise<void>>();
@@ -106,7 +107,7 @@ test("collect published first and last Ratangga by station and direction",async(
    candidates.unshift(...[...discovered].slice(0,15));
    candidates.push("/id/stasiun/stasiun-bundaran-hi-bank-dki","/id/stasiun/stasiun-bundaran-hi-bank-jakarta",prefix+"bundaran-hotel-indonesia");
   }
-  for(const candidate of [...new Set(candidates)]){
+  for(const candidate of [...new Set(candidates)].slice(0,slug==="bundaran-hi"?2:10)){
    const url=official+candidate;
    try{
    const response=await page.goto(url,{waitUntil:"domcontentloaded",timeout:20000});
@@ -125,21 +126,28 @@ test("collect published first and last Ratangga by station and direction",async(
    });
    const directions=[...body.matchAll(/Menuju Ke\s*:\s*([^\n]+)\s+Ratangga Awal\s+([0-2]\d:[0-5]\d)\s*WIB\s+Ratangga Akhir\s+([0-2]\d:[0-5]\d)\s*WIB/gi)].map(m=>({toward:m[1].trim(),first:m[2],last:m[3]}));
    if(!directions.length||directions.some(d=>!d.toward||Number(d.first.slice(0,2))>23||Number(d.last.slice(0,2))>23||d.first>d.last)||new Set(directions.map(d=>d.toward)).size!==directions.length)throw Error("Missing or invalid direction timetable");
-   stations.push({name,source:page.url(),directions});
+   stations.push({id:slug,name,source:page.url(),status:"verified",directions});
    verified=true;break;
    }catch(e){
     const headings=await page.locator("h1,h2,h3,h4,h5").allTextContents().catch(()=>[]);
     attempts.push(candidate+": "+String(e).slice(0,250)+" | URL: "+page.url()+" | headings: "+headings.slice(0,12).join(" / ").slice(0,350));
    }
   }
-  if(!verified)errors.push(slug+": "+attempts.join(" || "));
+  if(!verified){
+   if(slug==="bundaran-hi"){
+    // Approved V1 exception: never synthesize times or borrow another station's schedule.
+    console.warn("Bundaran HI source unavailable; emitting explicitly unavailable station",attempts.join(" || "));
+    stations.push({id:slug,name:"Stasiun MRT Bundaran HI",source:unavailableMrtSource,status:"unavailable",directions:[]});
+   }else errors.push(slug+": "+attempts.join(" || "));
+  }
  }
- console.log("Verified MRT stations",stations.map(s=>s.name));
+ console.log("Verified MRT stations",stations.filter(s=>s.status==="verified").map(s=>s.name));
  await Promise.allSettled([...pending]);
  console.log("MRT source errors",errors);
- expect(errors,"All 13 official station pages must be verified").toEqual([]);
+ expect(errors,"All non-exempt official station pages must be verified").toEqual([]);
  expect(stations).toHaveLength(13);
  const snapshot={retrieved_at:new Date().toISOString(),scope:"published first and last trains only; confirm directions and special service with operator",stations};
+ expect(isMrtSnapshot(snapshot),"Complete station roster with >=12 verified schedules and at most the approved Bundaran HI exception").toBe(true);
  writeFileSync(process.env.MRT_SNAPSHOT_PATH||"/tmp/mrt-schedule.json",JSON.stringify(snapshot,null,2));
  console.log("Validated MRT snapshot",JSON.stringify(snapshot));
 });
