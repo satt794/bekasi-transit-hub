@@ -353,7 +353,7 @@ a {
 .tk-header:before,.tk-header:after{content:"";position:absolute;border:1px solid #ffffff19;border-radius:50%;pointer-events:none;width:360px;height:360px;right:-100px;top:-190px;}
 .tk-header:after{width:480px;height:480px;right:-160px;top:-250px;}
 .tk-headerinner{position:relative;z-index:1;}
-.tk-header h1{animation:tk-rise .35s ease-out;}
+.tk-header h1{animation:none;}
 .tk-main>.tk-card,.tk-main>.tk-nearby,.tk-main>.tk-guide,.tk-main>section{animation:tk-rise .38s cubic-bezier(.2,.8,.2,1) both;}
 .tk-main> :nth-child(2){animation-delay:45ms}.tk-main> :nth-child(3){animation-delay:85ms}
 @keyframes tk-rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
@@ -436,7 +436,7 @@ a {
 .tk-locate-link{display:flex;align-items:center;gap:7px;text-align:left;font-weight:600;color:#0f766e;min-height:44px}
 [data-theme=dark] .tk-locate-link{color:#5eead4}
 .tk-locate-link svg{width:18px;height:18px}
-.tk-home-left>* , .tk-home-right>*{animation:tk-rise .3s ease-out both}
+.tk-home-left>* , .tk-home-right>*{animation:none}
 .tk-home-right .tk-mapempty{min-height:230px}
 .tk-nearby-more{display:block;min-height:44px;margin:12px;font-weight:600;color:var(--tk-text)}
 .tk-home-layout .tk-mapcard>p[role=status]:empty{display:none}
