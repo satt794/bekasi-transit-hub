@@ -8,9 +8,22 @@ const sources=[
 for(const source of sources){
  test(source.mode+" official timetable source inspection",async({page})=>{
   test.setTimeout(90000);
+  const network=new Set<string>();
+  page.on("response",response=>{
+   const url=new URL(response.url());
+   if((url.hostname==="jakartamrt.co.id"||url.hostname.endsWith(".jakartamrt.co.id"))&&["xhr","fetch"].includes(response.request().resourceType())){
+    network.add(response.status()+" "+url.origin+url.pathname);
+   }
+  });
   const response=await page.goto(source.url,{waitUntil:"domcontentloaded",timeout:45000});
   expect(response?.ok()).toBeTruthy();
-  await page.waitForFunction(()=>document.querySelectorAll("select,table,[role=combobox]").length>0,{},{timeout:30000});
+  try {
+   await page.waitForFunction(()=>document.querySelectorAll("select,table,[role=combobox]").length>0,{},{timeout:30000});
+  } catch(error) {
+   console.log("Official source diagnostic",source.mode,JSON.stringify({url:page.url(),title:await page.title(),headings:await page.locator("h1,h2,h3").allTextContents(),network:[...network].slice(0,80)}));
+   throw error;
+  }
+  console.log("Official source network",source.mode,JSON.stringify([...network].slice(0,80)));
   const structure=await page.evaluate(()=>{
    const clean=(s:string|null|undefined)=>(s||"").replace(/\s+/g," ").trim().slice(0,180);
    return {
