@@ -395,3 +395,22 @@ test("connected schedule rejects invalid dates and short transfers and warns on 
  await expect(journey.getByText("Waktu tunggu: 15 menit")).toBeVisible();
  await expect(journey.getByRole("status")).toContainText("mungkin kedaluwarsa");
 });
+
+test("operator schedule pages disclose data limitations and link safely to official sources",async({page})=>{
+ await page.goto(base);
+ await page.getByRole("button",{name:"MRT Jakarta",exact:true}).click();
+ const mrt=page.locator("section").filter({has:page.getByRole("heading",{name:"Informasi perjalanan MRT",exact:true})});
+ await expect(mrt.getByText(/belum menarik jadwal otomatis/)).toBeVisible();
+ await expect(mrt.getByText(/bukan jaminan layanan normal/)).toBeVisible();
+ const mrtLink=mrt.getByRole("link",{name:"Buka situs resmi MRT Jakarta"});
+ await expect(mrtLink).toHaveAttribute("href","https://jakartamrt.co.id/");
+ await expect(mrtLink).toHaveAttribute("rel","noopener noreferrer");
+ await page.getByRole("navigation",{name:"Navigasi utama"}).getByRole("button",{name:"Beranda",exact:true}).click();
+ await page.getByRole("button",{name:"LRT Jabodebek",exact:true}).click();
+ const lrt=page.locator("section").filter({has:page.getByRole("heading",{name:"Informasi perjalanan LRT",exact:true})});
+ await expect(lrt.getByText(/bukan posisi kereta langsung/)).toBeVisible();
+ await expect(lrt.getByRole("link",{name:"Lihat jadwal resmi LRT Jabodebek"})).toHaveAttribute("href","https://lrtjabodebek.kai.id/jadwal-keberangkatan");
+ await expect(lrt.getByRole("link",{name:"Informasi operasional LRT"})).toHaveAttribute("rel","noopener noreferrer");
+ await page.getByRole("button",{name:"Cari stasiun sekitar",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Transportasi di sekitar",exact:true})).toBeVisible();
+});
